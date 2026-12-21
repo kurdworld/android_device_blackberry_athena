@@ -19,4 +19,16 @@
 <resources>
     <!-- Default for Settings.Global.DEVICE_NAME $1=MODEL-->
     <string name="def_device_name_simple">BlackBerry KEY2</string>
+
+    <!-- Keep fresh installs at the UI size the phone uses: 1.0 font scale and
+         the 380 dpi density supplied by TARGET_SCREEN_DENSITY. SetupWizard,
+         fingerprint enrollment and the other first-run flows inherit both. -->
+    <item name="def_device_font_scale" format="float" type="dimen">1.0</item>
+
+    <!-- Default screen timeout: 30 seconds. -->
+    <integer name="def_screen_off_timeout">30000</integer>
+
+    <!-- Use half-speed window and transition animations on this SoC. -->
+    <fraction name="def_window_animation_scale">50%</fraction>
+    <fraction name="def_window_transition_scale">50%</fraction>
 </resources>

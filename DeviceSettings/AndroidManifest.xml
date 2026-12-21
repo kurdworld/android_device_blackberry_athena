@@ -3,6 +3,8 @@
     package="com.blackberry.settings">
 
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="lineageos.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="lineageos.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -74,6 +76,28 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/legacy_apk_paths" />
         </provider>
+
+        <service
+            android:name=".KeyboardTileService$Touchpad"
+            android:label="@string/keyboard_touchpad_tile_label"
+            android:icon="@drawable/ic_keyboard"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".KeyboardTileService$Scrolling"
+            android:label="@string/keyboard_scrolling_tile_label"
+            android:icon="@drawable/ic_keyboard"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
     </application>
 </manifest>

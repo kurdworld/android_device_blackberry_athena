@@ -1,0 +1,114 @@
+diff --git a/configs/audio/audio_platform_info.xml b/configs/audio/audio_platform_info.xml
+index 680de81..c1727d0 100644
+--- a/configs/audio/audio_platform_info.xml
++++ b/configs/audio/audio_platform_info.xml
+@@ -62,6 +62,7 @@
+         <usecase name="USECASE_AUDIO_RECORD_AFE_PROXY" type="in" id="7"/>
+         <usecase name="USECASE_AUDIO_RECORD_LOW_LATENCY" type="in" id="17" />
+         <usecase name="USECASE_AUDIO_RECORD_VOIP" type="in" id="0" />
++        <usecase name="USECASE_AUDIO_PLAYBACK_VOIP" type="out" id="16" />
+         <usecase name="USECASE_AUDIO_PLAYBACK_ULL" type="out" id="17" />
+         <usecase name="USECASE_AUDIO_PLAYBACK_SILENCE" type="out" id="27" />
+         <usecase name="USECASE_AUDIO_HFP_SCO" type="in" id="12" />
+diff --git a/configs/audio/mixer_paths_bbf100.xml b/configs/audio/mixer_paths_bbf100.xml
+index 5521b95..6313e87 100644
+--- a/configs/audio/mixer_paths_bbf100.xml
++++ b/configs/audio/mixer_paths_bbf100.xml
+@@ -1479,6 +1479,97 @@
+         <path name="compress-offload-playback9 bt-sco-wb" />
+     </path>
+ 
++    <!-- PCM VoIP playback: preserve this device's low-latency backends,
++         using MultiMedia10 (PCM 16) for the VoIP front end. -->
++    <path name="audio-playback-voip">
++        <ctl name="INT0_MI2S_RX Audio Mixer MultiMedia10" value="1" />
++    </path>
++
++    <path name="audio-playback-voip speaker">
++        <ctl name="TERT_MI2S_RX Audio Mixer MultiMedia10" value="1" />
++    </path>
++
++    <path name="audio-playback-voip speaker-protected">
++        <path name="audio-playback-voip" />
++    </path>
++
++    <path name="audio-playback-voip hdmi">
++        <ctl name="HDMI Mixer MultiMedia10" value="1" />
++    </path>
++
++    <path name="audio-playback-voip display-port">
++        <ctl name="DISPLAY_PORT Mixer MultiMedia10" value="1" />
++    </path>
++
++    <path name="audio-playback-voip bt-sco">
++        <ctl name="SLIMBUS_7_RX Audio Mixer MultiMedia10" value="1" />
++    </path>
++
++    <path name="audio-playback-voip bt-sco-wb">
++        <ctl name="BT SampleRate" value="KHZ_16" />
++        <path name="audio-playback-voip bt-sco" />
++    </path>
++
++    <path name="audio-playback-voip speaker-and-hdmi">
++        <path name="audio-playback-voip hdmi" />
++        <path name="audio-playback-voip" />
++    </path>
++
++    <path name="audio-playback-voip speaker-and-display-port">
++        <path name="audio-playback-voip display-port" />
++        <path name="audio-playback-voip" />
++    </path>
++
++    <path name="audio-playback-voip afe-proxy">
++        <ctl name="AFE_PCM_RX Audio Mixer MultiMedia10" value="1" />
++    </path>
++
++    <path name="audio-playback-voip usb-headphones">
++        <ctl name="USB_AUDIO_RX Audio Mixer MultiMedia10" value="1" />
++    </path>
++
++    <path name="audio-playback-voip usb-headset">
++        <ctl name="USB_AUDIO_RX Audio Mixer MultiMedia10" value="1" />
++    </path>
++
++    <path name="audio-playback-voip speaker-and-usb-headphones">
++        <path name="audio-playback-voip usb-headphones" />
++        <path name="audio-playback-voip" />
++    </path>
++
++    <path name="audio-playback-voip headphones">
++        <ctl name="SEC_MI2S_RX Audio Mixer MultiMedia10" value="1" />
++    </path>
++
++    <path name="audio-playback-voip headphones reset">
++        <ctl name="INT0_MI2S_RX Audio Mixer MultiMedia10" value="1" />
++        <ctl name="SEC_MI2S_RX Audio Mixer MultiMedia10" value="1" />
++    </path>
++
++    <path name="audio-playback-voip speaker-and-headphones">
++        <path name="audio-playback-voip speaker" />
++        <path name="audio-playback-voip headphones" />
++    </path>
++
++    <path name="audio-playback-voip speaker-and-bt-sco">
++        <path name="audio-playback-voip speaker" />
++        <path name="audio-playback-voip bt-sco" />
++    </path>
++
++    <path name="audio-playback-voip speaker-and-bt-sco-wb">
++        <path name="audio-playback-voip speaker" />
++        <path name="audio-playback-voip bt-sco-wb" />
++    </path>
++
++    <path name="audio-playback-voip bt-a2dp">
++        <ctl name="SLIMBUS_7_RX Audio Mixer MultiMedia10" value="1" />
++    </path>
++
++    <path name="audio-playback-voip speaker-and-bt-a2dp">
++        <path name="audio-playback-voip bt-a2dp" />
++        <path name="audio-playback-voip speaker" />
++    </path>
++
+     <path name="audio-record-voip">
+         <ctl name="MultiMedia1 Mixer INT3_MI2S_TX" value="1" />
+     </path>

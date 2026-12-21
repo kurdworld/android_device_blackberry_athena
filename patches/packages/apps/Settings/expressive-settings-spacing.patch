@@ -23,7 +23,7 @@ index 3f57592e3e4..98108f8adb6 100644
          android:paddingEnd="16dp">
  
 diff --git a/res/layout/homepage_preference_expressive.xml b/res/layout/homepage_preference_expressive.xml
-index d0798bf6e3d..285b3ed14d0 100644
+index d0798bf6e3d..658b77cd100 100644
 --- a/res/layout/homepage_preference_expressive.xml
 +++ b/res/layout/homepage_preference_expressive.xml
 @@ -21,7 +21,7 @@
@@ -46,6 +46,19 @@ index d0798bf6e3d..285b3ed14d0 100644
          android:paddingStart="@dimen/homepage_preference_text_padding_start_expressive"
          android:paddingEnd="16dp">
  
+@@ -128,4 +128,12 @@
+         </FrameLayout>
+ 
+     </FrameLayout>
++
++    <ImageView
++        android:id="@+id/chevron"
++        android:layout_width="28dp"
++        android:layout_height="28dp"
++        android:layout_marginEnd="6dp"
++        android:src="@drawable/ic_chevron_right"
++        android:contentDescription="@null" />
+ </LinearLayout>
 diff --git a/res/values/themes.xml b/res/values/themes.xml
 index 7422dbc2572..3ce7c56b05a 100644
 --- a/res/values/themes.xml

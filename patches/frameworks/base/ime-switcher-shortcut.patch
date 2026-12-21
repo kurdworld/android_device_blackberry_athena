@@ -96,16 +96,48 @@ index f20a2b6a0e74..b9b6e66b408f 100644
    <java-symbol type="layout" name="unsupported_display_size_dialog_content" />
    <java-symbol type="string" name="unsupported_display_size_message" />
 diff --git a/services/core/java/com/android/server/input/KeyboardLayoutManager.java b/services/core/java/com/android/server/input/KeyboardLayoutManager.java
-index 109b862cc1f7..90fae40240e7 100644
+index 109b862cc1f7..bda2bb0200af 100644
 --- a/services/core/java/com/android/server/input/KeyboardLayoutManager.java
 +++ b/services/core/java/com/android/server/input/KeyboardLayoutManager.java
-@@ -457,6 +457,13 @@ class KeyboardLayoutManager implements InputManager.InputDeviceListener {
+@@ -82,6 +82,7 @@ import com.android.server.inputmethod.InputMethodManagerInternal;
+ 
+ import libcore.io.Streams;
+ 
++import java.io.FileInputStream;
+ import java.io.IOException;
+ import java.io.InputStreamReader;
+ import java.util.ArrayList;
+@@ -111,6 +112,10 @@ class KeyboardLayoutManager implements InputManager.InputDeviceListener {
+     private static final int MSG_RELOAD_KEYBOARD_LAYOUTS = 2;
+     private static final int MSG_UPDATE_KEYBOARD_LAYOUTS = 3;
+     private static final String GLOBAL_OVERRIDE_KEY = "GLOBAL_OVERRIDE_KEY";
++    private static final String STMPE_LAYOUT_QWERTY = "stmpe:qwerty";
++    private static final String STMPE_LAYOUT_AZERTY = "stmpe:azerty";
++    private static final String STMPE_LAYOUT_QWERTZ = "stmpe:qwertz";
++    private static final String STMPE_KEYCHARS_DIR = "/vendor/usr/keychars/";
+ 
+     private final Context mContext;
+     private final NativeInputManagerService mNative;
+@@ -261,6 +266,9 @@ class KeyboardLayoutManager implements InputManager.InputDeviceListener {
+         final HashSet<String> availableKeyboardLayouts = new HashSet<>();
+         visitAllKeyboardLayouts((resources, keyboardLayoutResId, layout) ->
+                 availableKeyboardLayouts.add(layout.getDescriptor()));
++        availableKeyboardLayouts.add(STMPE_LAYOUT_QWERTY);
++        availableKeyboardLayouts.add(STMPE_LAYOUT_AZERTY);
++        availableKeyboardLayouts.add(STMPE_LAYOUT_QWERTZ);
+ 
+         // If available layouts don't change, there is no need to reload layouts.
+         if (mAvailableLayouts.equals(availableKeyboardLayouts)) {
+@@ -457,6 +465,16 @@ class KeyboardLayoutManager implements InputManager.InputDeviceListener {
      @AnyThread
      public String[] getKeyboardLayoutOverlay(InputDeviceIdentifier identifier, String languageTag,
              String layoutType) {
++        final InputDevice device = getInputDevice(identifier);
++        if (device != null && !device.isExternal() && isStmpeKeypad(device)) {
++            return getStmpeKeyboardLayoutOverlay(device);
++        }
 +        if (mContext.getResources().getBoolean(
 +                R.bool.config_builtInKeyboardKeepsOwnCharacterMap)) {
-+            final InputDevice device = getInputDevice(identifier);
 +            if (device != null && !device.isExternal()) {
 +                return null;
 +            }
@@ -113,3 +145,78 @@ index 109b862cc1f7..90fae40240e7 100644
          String keyboardLayoutDescriptor;
          synchronized (mImeInfoLock) {
              KeyboardLayoutSelectionResult result = getKeyboardLayoutForInputDeviceInternal(
+@@ -486,6 +504,74 @@ class KeyboardLayoutManager implements InputManager.InputDeviceListener {
+         return result;
+     }
+ 
++    private static boolean isStmpeKeypad(@NonNull InputDevice device) {
++        final String name = device.getName();
++        return name != null && name.startsWith("stmpe") && name.contains("keypad");
++    }
++
++    @Nullable
++    private String[] getStmpeKeyboardLayoutOverlay(@NonNull InputDevice device) {
++        final KeyboardIdentifier keyboardIdentifier = new KeyboardIdentifier(device);
++        final String keyboardLayoutDescriptor;
++        synchronized (mDataStore) {
++            keyboardLayoutDescriptor = mDataStore.getKeyboardLayout(
++                    keyboardIdentifier.toString(), GLOBAL_OVERRIDE_KEY);
++        }
++        final String characterMapName = stmpeCharacterMapName(keyboardLayoutDescriptor);
++        if (characterMapName == null) {
++            return null;
++        }
++        try (InputStreamReader stream = new InputStreamReader(
++                new FileInputStream(STMPE_KEYCHARS_DIR + characterMapName))) {
++            final String content = Streams.readFully(stream);
++            if (TextUtils.isEmpty(content)) {
++                return null;
++            }
++            final String overlayContent = toOverlayKeyCharacterMap(content);
++            if (overlayContent == null) {
++                Slog.w(TAG, "stmpe keyboard layout " + characterMapName
++                        + " has no keyboard type declaration");
++                return null;
++            }
++            return new String[] {keyboardLayoutDescriptor, overlayContent};
++        } catch (IOException | SecurityException e) {
++            Slog.w(TAG, "Could not read stmpe keyboard layout " + characterMapName, e);
++            return null;
++        }
++    }
++
++    @Nullable
++    private static String toOverlayKeyCharacterMap(@NonNull String content) {
++        final String[] lines = content.split("\n", -1);
++        for (int i = 0; i < lines.length; i++) {
++            final String trimmed = lines[i].trim();
++            if (trimmed.startsWith("type")
++                    && (trimmed.length() == 4
++                            || Character.isWhitespace(trimmed.charAt(4)))) {
++                lines[i] = "type OVERLAY";
++                return String.join("\n", lines);
++            }
++        }
++        return null;
++    }
++
++    @Nullable
++    private static String stmpeCharacterMapName(@Nullable String descriptor) {
++        if (descriptor == null) {
++            return null;
++        }
++        switch (descriptor) {
++            case STMPE_LAYOUT_QWERTY:
++                return "stmpe.kcm";
++            case STMPE_LAYOUT_AZERTY:
++                return "stmpe_azerty.kcm";
++            case STMPE_LAYOUT_QWERTZ:
++                return "stmpe_qwertz.kcm";
++            default:
++                return null;
++        }
++    }
++
+     @AnyThread
+     @NonNull
+     public KeyboardLayoutSelectionResult getKeyboardLayoutForInputDevice(

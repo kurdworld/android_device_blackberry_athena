@@ -1,0 +1,238 @@
+diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
+index 1d695b66efa73a4b50fc58e0b81eb26ac47d4245..6c1e7e9af87c05be6195bc7d27665ff2f1de39a7 100644
+--- a/core/res/res/values/config.xml
++++ b/core/res/res/values/config.xml
+@@ -4705,6 +4705,7 @@
+     <!-- Controls whether the nav bar can move from the bottom to the side in landscape.
+          Only applies if the device display is not square. -->
+     <bool name="config_navBarCanMove">true</bool>
++    <bool name="config_navBarEnabledSetting">false</bool>
+ 
+     <!-- Controls whether the navigation bar lets through taps. -->
+     <bool name="config_navBarTapThrough">false</bool>
+diff --git a/core/res/res/values/symbols.xml b/core/res/res/values/symbols.xml
+index b9b6e66b408f810023edde97e764f06635437197..eed84a9dc5df9c7b502d877005985c0552e3dd1f 100644
+--- a/core/res/res/values/symbols.xml
++++ b/core/res/res/values/symbols.xml
+@@ -3315,6 +3315,7 @@
+   <java-symbol type="integer" name="config_navBarOpacityMode" />
+   <java-symbol type="integer" name="config_navBarInteractionMode" />
+   <java-symbol type="bool" name="config_navBarCanMove" />
++  <java-symbol type="bool" name="config_navBarEnabledSetting" />
+   <java-symbol type="bool" name="config_navBarTapThrough" />
+   <java-symbol type="bool" name="config_imeDrawsImeNavBar" />
+   <java-symbol type="bool" name="config_navBarAlwaysShowOnSideEdgeGesture" />
+diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/NavigationBarControllerImpl.java b/packages/SystemUI/src/com/android/systemui/navigationbar/NavigationBarControllerImpl.java
+index 3cb8771cfd45b06c082189f693b32341cb936ba2..21837479c6b30cb397c192c40a632a989216d583 100644
+--- a/packages/SystemUI/src/com/android/systemui/navigationbar/NavigationBarControllerImpl.java
++++ b/packages/SystemUI/src/com/android/systemui/navigationbar/NavigationBarControllerImpl.java
+@@ -20,14 +20,20 @@ import static com.android.systemui.navigationbar.gestural.EdgeBackGestureHandler
+ import static com.android.systemui.shared.recents.utilities.Utilities.isLargeScreen;
+ import static com.android.wm.shell.Flags.enableTaskbarOnPhones;
+ 
++import android.app.ActivityManager;
+ import android.content.Context;
+ import android.content.pm.ActivityInfo;
+ import android.content.res.Configuration;
++import android.database.ContentObserver;
+ import android.hardware.devicestate.DeviceStateManager;
+ import android.hardware.display.DisplayManager;
++import android.net.Uri;
+ import android.os.Bundle;
++import android.os.Handler;
++import android.os.Looper;
+ import android.os.RemoteException;
+ import android.os.Trace;
++import android.os.UserHandle;
+ import android.util.Log;
+ import android.util.SparseArray;
+ import android.util.SparseBooleanArray;
+@@ -71,7 +77,10 @@ import dalvik.annotation.optimization.NeverCompile;
+ 
+ import kotlinx.coroutines.CoroutineDispatcher;
+ 
++import lineageos.providers.LineageSettings;
++
+ import java.io.PrintWriter;
++import java.util.Collection;
+ import java.util.Optional;
+ import java.util.concurrent.Executor;
+ 
+@@ -91,6 +100,7 @@ public class NavigationBarControllerImpl implements
+     private final SecureSettings mSecureSettings;
+     private final DisplayTracker mDisplayTracker;
+     private final DisplayManager mDisplayManager;
++    private final LauncherProxyService mLauncherProxyService;
+     private final TaskbarDelegate mTaskbarDelegate;
+     private final NavBarHelper mNavBarHelper;
+     private int mNavMode;
+@@ -112,6 +122,9 @@ public class NavigationBarControllerImpl implements
+     /** Local cache for {@link IWindowManager#hasNavigationBar(int)}. */
+     private SparseBooleanArray mHasNavBarOrTaskbar = new SparseBooleanArray();
+ 
++    /** Keeps the on-screen navigation bar in sync with Settings > Buttons. */
++    private final ContentObserver mNavBarEnabledSettingObserver;
++
+     // Tracks config changes that will actually recreate the nav bar
+     private final InterestingConfigChanges mConfigChanges = new InterestingConfigChanges(
+             ActivityInfo.CONFIG_FONT_SCALE
+@@ -145,6 +158,7 @@ public class NavigationBarControllerImpl implements
+         mSecureSettings = secureSettings;
+         mDisplayTracker = displayTracker;
+         mDisplayManager = mContext.getSystemService(DisplayManager.class);
++        mLauncherProxyService = launcherProxyService;
+         commandQueue.addCallback(mCommandQueueCallbacks);
+         if (WmCallbackForSysDecorFlag.isEnabled()) {
+             displaysWithDecorationsRepositoryCompat.registerDisplayDecorationListener(
+@@ -164,6 +178,47 @@ public class NavigationBarControllerImpl implements
+         mIsLargeScreen = isLargeScreen(mContext);
+         mIsPhone = determineIfPhone(mContext, deviceStateManager);
+         dumpManager.registerDumpable(this);
++
++        mNavBarEnabledSettingObserver = new ContentObserver(
++                new Handler(Looper.getMainLooper())) {
++            @Override
++            public void onChange(boolean selfChange, Collection<Uri> uris, int flags,
++                    int userId) {
++                if (userId != ActivityManager.getCurrentUser()) {
++                    return;
++                }
++                updateNavigationBarFromSetting();
++            }
++        };
++        mContext.getContentResolver().registerContentObserver(
++                LineageSettings.System.getUriFor(LineageSettings.System.FORCE_SHOW_NAVBAR),
++                false, mNavBarEnabledSettingObserver, UserHandle.USER_ALL);
++    }
++
++    /**
++     * Creates or removes the navigation bar when the on-screen navigation bar switch changes.
++     * The cache is updated from the setting first so this does not race the WindowManager
++     * observer that updates {@code hasNavigationBar()}.
++     */
++    private void updateNavigationBarFromSetting() {
++        if (!mContext.getResources().getBoolean(R.bool.config_navBarEnabledSetting)) {
++            return;
++        }
++        final int displayId = mContext.getDisplayId();
++        final boolean enabled = LineageSettings.System.getIntForUser(
++                mContext.getContentResolver(),
++                LineageSettings.System.FORCE_SHOW_NAVBAR, 0,
++                UserHandle.USER_CURRENT) == 1;
++        mHasNavBarOrTaskbar.put(displayId, enabled);
++        if (enabled) {
++            updateNavbarForTaskbar();
++        } else {
++            removeNavigationBar(displayId);
++            mTaskbarDelegate.destroy();
++        }
++        // Push the updated state to Launcher so its taskbar (gesture handle or 3-button bar)
++        // is recreated or removed along with the SystemUI bar.
++        mLauncherProxyService.updateSystemUiStateFlags();
+     }
+ 
+     private boolean determineIfPhone(Context context, DeviceStateManager deviceStateManager) {
+diff --git a/services/core/java/com/android/server/wm/DisplayPolicy.java b/services/core/java/com/android/server/wm/DisplayPolicy.java
+index 34106a6389654881f793dc6ef54652a7365ed03d..4b665b951b7b9aa930d7b6aca087192c1bdd233e 100644
+--- a/services/core/java/com/android/server/wm/DisplayPolicy.java
++++ b/services/core/java/com/android/server/wm/DisplayPolicy.java
+@@ -111,6 +111,8 @@ import android.content.Context;
+ import android.content.Intent;
+ import android.content.res.Configuration;
+ import android.content.res.Resources;
++import android.database.ContentObserver;
++import android.net.Uri;
+ import android.graphics.Insets;
+ import android.graphics.PixelFormat;
+ import android.graphics.Rect;
+@@ -171,9 +173,12 @@ import com.android.server.statusbar.StatusBarManagerInternal;
+ import com.android.server.wallpaper.WallpaperManagerInternal;
+ import com.android.wm.shell.Flags;
+ 
++import lineageos.providers.LineageSettings;
++
+ import java.io.PrintWriter;
+ import java.util.ArrayList;
+ import java.util.Arrays;
++import java.util.Collection;
+ import java.util.Objects;
+ import java.util.function.Consumer;
+ 
+@@ -433,6 +438,7 @@ public class DisplayPolicy {
+ 
+     private final ForceShowNavBarSettingsObserver mForceShowNavBarSettingsObserver;
+     private boolean mForceShowNavigationBarEnabled;
++    private final ContentObserver mNavBarEnabledSettingObserver;
+ 
+     private class PolicyHandler extends Handler {
+ 
+@@ -696,7 +702,14 @@ public class DisplayPolicy {
+ 
+         if (mDisplayContent.isDefaultDisplay) {
+             mHasStatusBar = true;
+-            mHasNavigationBar = mContext.getResources().getBoolean(R.bool.config_showNavigationBar);
++            final Resources res = mContext.getResources();
++            mHasNavigationBar = res.getBoolean(R.bool.config_showNavigationBar);
++            if (mHasNavigationBar && res.getBoolean(R.bool.config_navBarEnabledSetting)) {
++                mHasNavigationBar = LineageSettings.System.getIntForUser(
++                        mContext.getContentResolver(),
++                        LineageSettings.System.FORCE_SHOW_NAVBAR, 0,
++                        UserHandle.USER_CURRENT) == 1;
++            }
+ 
+             // Allow a system property to override this. Used by the emulator.
+             // See also hasNavigationBar().
+@@ -736,6 +749,44 @@ public class DisplayPolicy {
+         mForceShowNavBarSettingsObserver.setOnChangeRunnable(this::updateForceShowNavBarSettings);
+         mForceShowNavigationBarEnabled = mForceShowNavBarSettingsObserver.isEnabled();
+         mHandler.post(mForceShowNavBarSettingsObserver::register);
++
++        mNavBarEnabledSettingObserver = new ContentObserver(mHandler) {
++            @Override
++            public void onChange(boolean selfChange, Collection<Uri> uris, int flags,
++                    int userId) {
++                if (userId != ActivityManager.getCurrentUser()) {
++                    return;
++                }
++                synchronized (mService.mGlobalLock) {
++                    updateNavigationBarEnabledSetting();
++                }
++            }
++        };
++        mHandler.post(() -> mContext.getContentResolver().registerContentObserver(
++                LineageSettings.System.getUriFor(
++                        LineageSettings.System.FORCE_SHOW_NAVBAR),
++                false, mNavBarEnabledSettingObserver, UserHandle.USER_ALL));
++    }
++
++    /**
++     * Applies the on-screen navigation bar switch without rebooting. The bar window itself is
++     * created and removed by SystemUI; here we only keep WindowManager's notion of whether the
++     * display has a navigation bar in sync so gestures and insets behave correctly.
++     */
++    private void updateNavigationBarEnabledSetting() {
++        if (!mDisplayContent.isDefaultDisplay
++                || !mContext.getResources().getBoolean(R.bool.config_navBarEnabledSetting)) {
++            return;
++        }
++        final boolean enabled = LineageSettings.System.getIntForUser(
++                mContext.getContentResolver(),
++                LineageSettings.System.FORCE_SHOW_NAVBAR, 0,
++                UserHandle.USER_CURRENT) == 1;
++        if (mHasNavigationBar == enabled) {
++            return;
++        }
++        mHasNavigationBar = enabled;
++        mDisplayContent.reconfigureDisplayLocked();
+     }
+ 
+     private void updateForceShowNavBarSettings() {
+@@ -3416,6 +3467,8 @@ public class DisplayPolicy {
+         mDisplayContent.mTransitionController.unregisterLegacyListener(mAppTransitionListener);
+         mHandler.post(mGestureNavigationSettingsObserver::unregister);
+         mHandler.post(mForceShowNavBarSettingsObserver::unregister);
++        mHandler.post(() -> mContext.getContentResolver().unregisterContentObserver(
++                mNavBarEnabledSettingObserver));
+         if (mService.mPointerLocationEnabled) {
+             setPointerLocationEnabled(false);
+         }

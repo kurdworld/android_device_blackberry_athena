@@ -1,0 +1,75 @@
+diff --git a/core/java/android/os/PowerManagerInternal.java b/core/java/android/os/PowerManagerInternal.java
+index eccebafba6aa..efbe78d477e3 100644
+--- a/core/java/android/os/PowerManagerInternal.java
++++ b/core/java/android/os/PowerManagerInternal.java
+@@ -126,6 +126,18 @@ public abstract class PowerManagerInternal {
+         return wakefulness == WAKEFULNESS_AWAKE || wakefulness == WAKEFULNESS_DREAMING;
+     }
+ 
++    /**
++     * Used by the window manager to tell the power manager that the user pressed a physical key,
++     * so the button and keyboard backlights can be controlled independently based on which one
++     * was actually pressed.
++     *
++     * <p>This method must only be called by the window manager.
++     *
++     * @param isKeyboardKey true if the key came from the built-in alphabetic keyboard, false if
++     *                      it came from a capacitive navigation button
++     */
++    public abstract void notifyKeyPressed(boolean isKeyboardKey);
++
+     /**
+      * Used by the window manager to override the button brightness based on the
+      * current foreground activity.
+diff --git a/services/core/java/com/android/server/power/PowerGroup.java b/services/core/java/com/android/server/power/PowerGroup.java
+index 5a83b1f39ccc..5ec0a228c992 100644
+--- a/services/core/java/com/android/server/power/PowerGroup.java
++++ b/services/core/java/com/android/server/power/PowerGroup.java
+@@ -93,6 +93,9 @@ public class PowerGroup {
+     private boolean mButtonOn;
+     private boolean mButtonPressed;
+     private long mLastButtonActivityTime;
++    private boolean mKeyboardOn;
++    private boolean mKeyboardPressed;
++    private long mLastKeyboardActivityTime;
+     private long mLastPowerOnTime;
+     private long mLastUserActivityTime;
+     private long mLastUserActivityTimeNoChangeLights;
+@@ -449,6 +452,18 @@ public class PowerGroup {
+         return mLastButtonActivityTime;
+     }
+ 
++    boolean getKeyboardOnLocked() {
++        return mKeyboardOn;
++    }
++
++    boolean getKeyboardPressedLocked() {
++        return mKeyboardPressed;
++    }
++
++    long getLastKeyboardActivityTimeLocked() {
++        return mLastKeyboardActivityTime;
++    }
++
+     long getLastUserActivityTimeLocked() {
+         return mLastUserActivityTime;
+     }
+@@ -465,6 +480,18 @@ public class PowerGroup {
+         mLastButtonActivityTime = lastButtonActivityTime;
+     }
+ 
++    void setKeyboardOnLocked(boolean on) {
++        mKeyboardOn = on;
++    }
++
++    void setKeyboardPressedLocked(boolean pressed) {
++        mKeyboardPressed = pressed;
++    }
++
++    void setLastKeyboardActivityTimeLocked(long lastKeyboardActivityTime) {
++        mLastKeyboardActivityTime = lastKeyboardActivityTime;
++    }
++
+     void setLastUserActivityTimeLocked(long lastUserActivityTime,
+             @PowerManager.UserActivityEvent int event) {
+         mLastUserActivityTime = lastUserActivityTime;

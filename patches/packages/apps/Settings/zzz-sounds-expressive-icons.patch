@@ -1,0 +1,741 @@
+diff --git a/res/drawable/ic_alarm_volume_expressive.xml b/res/drawable/ic_alarm_volume_expressive.xml
+new file mode 100644
+index 00000000000..f80b091bd79
+--- /dev/null
++++ b/res/drawable/ic_alarm_volume_expressive.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Settings menu icon style: orange circle with the ic_audio_alarm symbol -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_orange_bg" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset">
++        <com.android.settings.widget.TintDrawable
++            android:drawable="@*android:drawable/ic_audio_alarm"
++            android:tint="@color/homepage_orange_fg" />
++    </item>
++</layer-list>
+diff --git a/res/drawable/ic_alarm_volume_expressive_off.xml b/res/drawable/ic_alarm_volume_expressive_off.xml
+new file mode 100644
+index 00000000000..0b9f9675f19
+--- /dev/null
++++ b/res/drawable/ic_alarm_volume_expressive_off.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Settings menu icon style: orange circle with the ic_audio_alarm_mute symbol -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_orange_bg" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset">
++        <com.android.settings.widget.TintDrawable
++            android:drawable="@*android:drawable/ic_audio_alarm_mute"
++            android:tint="@color/homepage_orange_fg" />
++    </item>
++</layer-list>
+diff --git a/res/drawable/ic_assistant_volume_expressive.xml b/res/drawable/ic_assistant_volume_expressive.xml
+new file mode 100644
+index 00000000000..e269670b58f
+--- /dev/null
++++ b/res/drawable/ic_assistant_volume_expressive.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Settings menu icon style: purple circle with the ic_volume_voice_chat symbol -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_purple_bg" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset">
++        <com.android.settings.widget.TintDrawable
++            android:drawable="@*android:drawable/ic_volume_voice_chat"
++            android:tint="@color/homepage_purple_fg" />
++    </item>
++</layer-list>
+diff --git a/res/drawable/ic_assistant_volume_expressive_off.xml b/res/drawable/ic_assistant_volume_expressive_off.xml
+new file mode 100644
+index 00000000000..378e2dac14b
+--- /dev/null
++++ b/res/drawable/ic_assistant_volume_expressive_off.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Settings menu icon style: purple circle with the ic_volume_voice_chat_mute symbol -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_purple_bg" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset">
++        <com.android.settings.widget.TintDrawable
++            android:drawable="@*android:drawable/ic_volume_voice_chat_mute"
++            android:tint="@color/homepage_purple_fg" />
++    </item>
++</layer-list>
+diff --git a/res/drawable/ic_call_volume_expressive.xml b/res/drawable/ic_call_volume_expressive.xml
+new file mode 100644
+index 00000000000..2c586464dcc
+--- /dev/null
++++ b/res/drawable/ic_call_volume_expressive.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Settings menu icon style: green circle with the ic_local_phone_24_lib symbol -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_green_bg" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset">
++        <com.android.settings.widget.TintDrawable
++            android:drawable="@drawable/ic_local_phone_24_lib"
++            android:tint="@color/homepage_green_fg" />
++    </item>
++</layer-list>
+diff --git a/res/drawable/ic_media_volume_expressive.xml b/res/drawable/ic_media_volume_expressive.xml
+new file mode 100644
+index 00000000000..957b8ae1d7f
+--- /dev/null
++++ b/res/drawable/ic_media_volume_expressive.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Settings menu icon style: blue circle with the ic_media_stream symbol -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_blue_bg" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset">
++        <com.android.settings.widget.TintDrawable
++            android:drawable="@drawable/ic_media_stream"
++            android:tint="@color/homepage_blue_fg" />
++    </item>
++</layer-list>
+diff --git a/res/drawable/ic_media_volume_expressive_off.xml b/res/drawable/ic_media_volume_expressive_off.xml
+new file mode 100644
+index 00000000000..5fcbc1f4e10
+--- /dev/null
++++ b/res/drawable/ic_media_volume_expressive_off.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Settings menu icon style: blue circle with the ic_media_stream_off symbol -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_blue_bg" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset">
++        <com.android.settings.widget.TintDrawable
++            android:drawable="@drawable/ic_media_stream_off"
++            android:tint="@color/homepage_blue_fg" />
++    </item>
++</layer-list>
+diff --git a/res/drawable/ic_notification_volume_expressive.xml b/res/drawable/ic_notification_volume_expressive.xml
+new file mode 100644
+index 00000000000..0077eca79b0
+--- /dev/null
++++ b/res/drawable/ic_notification_volume_expressive.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Settings menu icon style: yellow circle with the ic_notifications symbol -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_yellow_bg" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset">
++        <com.android.settings.widget.TintDrawable
++            android:drawable="@drawable/ic_notifications"
++            android:tint="@color/homepage_yellow_fg" />
++    </item>
++</layer-list>
+diff --git a/res/drawable/ic_notification_volume_expressive_off.xml b/res/drawable/ic_notification_volume_expressive_off.xml
+new file mode 100644
+index 00000000000..83073140a89
+--- /dev/null
++++ b/res/drawable/ic_notification_volume_expressive_off.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Settings menu icon style: yellow circle with the ic_notifications_off symbol -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_yellow_bg" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset">
++        <com.android.settings.widget.TintDrawable
++            android:drawable="@drawable/ic_notifications_off_24dp"
++            android:tint="@color/homepage_yellow_fg" />
++    </item>
++</layer-list>
+diff --git a/res/drawable/ic_notification_volume_expressive_vibrate.xml b/res/drawable/ic_notification_volume_expressive_vibrate.xml
+new file mode 100644
+index 00000000000..94ca2d06a01
+--- /dev/null
++++ b/res/drawable/ic_notification_volume_expressive_vibrate.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Settings menu icon style: yellow circle with the ic_volume_ringer_vibrate symbol -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_yellow_bg" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset">
++        <com.android.settings.widget.TintDrawable
++            android:drawable="@drawable/ic_volume_ringer_vibrate"
++            android:tint="@color/homepage_yellow_fg" />
++    </item>
++</layer-list>
+diff --git a/res/drawable/ic_ring_volume_expressive.xml b/res/drawable/ic_ring_volume_expressive.xml
+new file mode 100644
+index 00000000000..967809ff642
+--- /dev/null
++++ b/res/drawable/ic_ring_volume_expressive.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Settings menu icon style: pink circle with the ic_ring_volume symbol -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_pink_bg" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset">
++        <com.android.settings.widget.TintDrawable
++            android:drawable="@drawable/ic_ring_volume"
++            android:tint="@color/homepage_pink_fg" />
++    </item>
++</layer-list>
+diff --git a/res/drawable/ic_ring_volume_expressive_off.xml b/res/drawable/ic_ring_volume_expressive_off.xml
+new file mode 100644
+index 00000000000..382cd18c065
+--- /dev/null
++++ b/res/drawable/ic_ring_volume_expressive_off.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Settings menu icon style: pink circle with the ic_ring_volume_off symbol -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_pink_bg" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset">
++        <com.android.settings.widget.TintDrawable
++            android:drawable="@drawable/ic_ring_volume_off"
++            android:tint="@color/homepage_pink_fg" />
++    </item>
++</layer-list>
+diff --git a/res/drawable/ic_ring_volume_expressive_vibrate.xml b/res/drawable/ic_ring_volume_expressive_vibrate.xml
+new file mode 100644
+index 00000000000..2a7ff51e9af
+--- /dev/null
++++ b/res/drawable/ic_ring_volume_expressive_vibrate.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Settings menu icon style: pink circle with the ic_volume_ringer_vibrate symbol -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_pink_bg" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset">
++        <com.android.settings.widget.TintDrawable
++            android:drawable="@drawable/ic_volume_ringer_vibrate"
++            android:tint="@color/homepage_pink_fg" />
++    </item>
++</layer-list>
+diff --git a/res/xml/sound_settings.xml b/res/xml/sound_settings.xml
+index 2ddbd52e259..d247f35b3b8 100644
+--- a/res/xml/sound_settings.xml
++++ b/res/xml/sound_settings.xml
+@@ -46,7 +46,7 @@
+         <!-- Media volume -->
+         <com.android.settings.sound.VolumeSliderPreference
+             android:key="media_volume"
+-            android:icon="@drawable/ic_media_stream"
++            android:icon="@drawable/ic_media_volume_expressive"
+             android:title="@string/media_volume_option_title"
+             android:order="-180"
+             settings:userRestriction="no_adjust_volume"
+@@ -55,7 +55,7 @@
+         <!-- Call volume -->
+         <com.android.settings.sound.VolumeSliderPreference
+             android:key="call_volume"
+-            android:icon="@drawable/ic_local_phone_24_lib"
++            android:icon="@drawable/ic_call_volume_expressive"
+             android:title="@string/call_volume_option_title"
+             android:order="-170"
+             settings:userRestriction="no_adjust_volume"
+@@ -73,7 +73,7 @@
+         <!-- Separate Ring volume -->
+         <com.android.settings.sound.VolumeSliderPreference
+             android:key="separate_ring_volume"
+-            android:icon="@drawable/ic_ring_volume"
++            android:icon="@drawable/ic_ring_volume_expressive"
+             android:title="@string/separate_ring_volume_option_title"
+             android:order="-155"
+             settings:userRestriction="no_adjust_volume"
+@@ -82,7 +82,7 @@
+         <!-- Notification volume -->
+         <com.android.settings.sound.VolumeSliderPreference
+             android:key="notification_volume"
+-            android:icon="@drawable/ic_notifications"
++            android:icon="@drawable/ic_notification_volume_expressive"
+             android:title="@string/notification_volume_option_title"
+             android:order="-150"
+             settings:userRestriction="no_adjust_volume"
+@@ -92,7 +92,7 @@
+         <!-- Alarm volume -->
+         <com.android.settings.sound.VolumeSliderPreference
+             android:key="alarm_volume"
+-            android:icon="@*android:drawable/ic_audio_alarm"
++            android:icon="@drawable/ic_alarm_volume_expressive"
+             android:title="@string/alarm_volume_option_title"
+             android:order="-140"
+             settings:userRestriction="no_adjust_volume"
+@@ -101,7 +101,7 @@
+         <!-- Assistant volume -->
+         <com.android.settings.sound.VolumeSliderPreference
+             android:key="assistant_volume"
+-            android:icon="@*android:drawable/ic_volume_voice_chat"
++            android:icon="@drawable/ic_assistant_volume_expressive"
+             android:title="@string/assistant_volume_option_title"
+             android:order="-130"
+             settings:userRestriction="no_adjust_volume"
+diff --git a/src/com/android/settings/notification/AlarmVolumePreference.kt b/src/com/android/settings/notification/AlarmVolumePreference.kt
+index c653de5fd83..5e867b2844e 100644
+--- a/src/com/android/settings/notification/AlarmVolumePreference.kt
++++ b/src/com/android/settings/notification/AlarmVolumePreference.kt
+@@ -24,7 +24,6 @@ import android.content.pm.PackageManager
+ import android.media.AudioManager.STREAM_ALARM
+ import android.os.UserManager.DISALLOW_ADJUST_VOLUME
+ import androidx.preference.Preference
+-import com.android.internal.R as AndroidR
+ import com.android.settings.R
+ import com.android.settings.contract.KEY_ALARM_VOLUME
+ import com.android.settings.metrics.PreferenceActionMetricsProvider
+@@ -67,8 +66,9 @@ class AlarmVolumePreference(private val audioHelper: AudioHelper) :
+ 
+     override fun getIcon(context: Context) =
+         when {
+-            VolumeHelper.isMuted(context, STREAM_ALARM) -> AndroidR.drawable.ic_audio_alarm_mute
+-            else -> AndroidR.drawable.ic_audio_alarm
++            VolumeHelper.isMuted(context, STREAM_ALARM) ->
++                R.drawable.ic_alarm_volume_expressive_off
++            else -> R.drawable.ic_alarm_volume_expressive
+         }
+ 
+     override val availabilityDescription = "The device must support configuring alarm volume in Settings and must not be a single volume device."
+@@ -131,7 +131,7 @@ class AlarmVolumePreference(private val audioHelper: AudioHelper) :
+         super.bind(preference, metadata)
+         (preference as VolumeSliderPreference).apply {
+             setStream(STREAM_ALARM)
+-            setMuteIcon(AndroidR.drawable.ic_audio_alarm_mute)
++            setMuteIcon(R.drawable.ic_alarm_volume_expressive_off)
+         }
+     }
+ 
+diff --git a/src/com/android/settings/notification/AssistantVolumePreference.kt b/src/com/android/settings/notification/AssistantVolumePreference.kt
+index f18d3f44149..1df345e9813 100644
+--- a/src/com/android/settings/notification/AssistantVolumePreference.kt
++++ b/src/com/android/settings/notification/AssistantVolumePreference.kt
+@@ -25,7 +25,6 @@ import android.media.AudioManager.STREAM_ASSISTANT
+ import android.media.audio.Flags.streamAssistantPublic
+ import android.os.UserManager.DISALLOW_ADJUST_VOLUME
+ import androidx.preference.Preference
+-import com.android.internal.R as AndroidR
+ import com.android.settings.R
+ import com.android.settings.contract.KEY_ASSISTANT_VOLUME
+ import com.android.settings.metrics.PreferenceActionMetricsProvider
+@@ -69,8 +68,8 @@ class AssistantVolumePreference(private val audioHelper: AudioHelper) :
+     override fun getIcon(context: Context) =
+         when {
+             VolumeHelper.isMuted(context, STREAM_ASSISTANT) ->
+-                AndroidR.drawable.ic_volume_voice_chat_mute
+-            else -> AndroidR.drawable.ic_volume_voice_chat
++                R.drawable.ic_assistant_volume_expressive_off
++            else -> R.drawable.ic_assistant_volume_expressive
+         }
+ 
+     override val availabilityDescription = "The device must support stream assistant, must not be a single volume device, and must not be a watch."
+@@ -133,7 +132,7 @@ class AssistantVolumePreference(private val audioHelper: AudioHelper) :
+         super.bind(preference, metadata)
+         (preference as VolumeSliderPreference).apply {
+             setStream(STREAM_ASSISTANT)
+-            setMuteIcon(AndroidR.drawable.ic_volume_voice_chat_mute)
++            setMuteIcon(R.drawable.ic_assistant_volume_expressive_off)
+         }
+     }
+ 
+diff --git a/src/com/android/settings/notification/CallVolumePreference.kt b/src/com/android/settings/notification/CallVolumePreference.kt
+index aff38c47576..be126ab9c29 100644
+--- a/src/com/android/settings/notification/CallVolumePreference.kt
++++ b/src/com/android/settings/notification/CallVolumePreference.kt
+@@ -71,7 +71,7 @@ class CallVolumePreference(private val audioHelper: AudioHelper) :
+ 
+     override fun tags(context: Context) = arrayOf(KEY_CALL_VOLUME, MUSTPASS)
+ 
+-    override fun getIcon(context: Context) = R.drawable.ic_local_phone_24_lib
++    override fun getIcon(context: Context) = R.drawable.ic_call_volume_expressive
+ 
+     override val availabilityDescription = "The device must support configuring call volume in Settings and not be a single volume device."
+ 
+diff --git a/src/com/android/settings/notification/MediaVolumePreference.kt b/src/com/android/settings/notification/MediaVolumePreference.kt
+index 92805056f8a..a28e54ae783 100644
+--- a/src/com/android/settings/notification/MediaVolumePreference.kt
++++ b/src/com/android/settings/notification/MediaVolumePreference.kt
+@@ -69,8 +69,9 @@ class MediaVolumePreference(private val audioHelper: AudioHelper) :
+ 
+     override fun getIcon(context: Context) =
+         when {
+-            VolumeHelper.isMuted(context, STREAM_MUSIC) -> R.drawable.ic_media_stream_off
+-            else -> R.drawable.ic_media_stream
++            VolumeHelper.isMuted(context, STREAM_MUSIC) ->
++                R.drawable.ic_media_volume_expressive_off
++            else -> R.drawable.ic_media_volume_expressive
+         }
+ 
+     override val availabilityDescription = "The device must support configuring media volume in Settings."
+@@ -133,7 +134,7 @@ class MediaVolumePreference(private val audioHelper: AudioHelper) :
+         super.bind(preference, metadata)
+         (preference as VolumeSliderPreference).apply {
+             setStream(STREAM_MUSIC)
+-            setMuteIcon(R.drawable.ic_media_stream_off)
++            setMuteIcon(R.drawable.ic_media_volume_expressive_off)
+             setListener { updateContentDescription(this) }
+         }
+     }
+diff --git a/src/com/android/settings/notification/NotificationVolumePreference.kt b/src/com/android/settings/notification/NotificationVolumePreference.kt
+index cdf7fd68c9a..fdecf6e1fa5 100644
+--- a/src/com/android/settings/notification/NotificationVolumePreference.kt
++++ b/src/com/android/settings/notification/NotificationVolumePreference.kt
+@@ -194,9 +194,9 @@ class NotificationVolumePreference(private val audioHelper: AudioHelper) :
+ 
+     private fun Context.getIconRes() =
+         when (getEffectiveRingerMode()) {
+-            RINGER_MODE_NORMAL -> R.drawable.ic_notifications
+-            RINGER_MODE_VIBRATE -> R.drawable.ic_volume_ringer_vibrate
+-            else -> R.drawable.ic_notifications_off_24dp
++            RINGER_MODE_NORMAL -> R.drawable.ic_notification_volume_expressive
++            RINGER_MODE_VIBRATE -> R.drawable.ic_notification_volume_expressive_vibrate
++            else -> R.drawable.ic_notification_volume_expressive_off
+         }
+ 
+     private fun Context.getEffectiveRingerMode(): Int {
+diff --git a/src/com/android/settings/notification/SeparateRingVolumePreference.kt b/src/com/android/settings/notification/SeparateRingVolumePreference.kt
+index d8ad24b3eee..10ee0ea6f07 100644
+--- a/src/com/android/settings/notification/SeparateRingVolumePreference.kt
++++ b/src/com/android/settings/notification/SeparateRingVolumePreference.kt
+@@ -194,9 +194,9 @@ fun Context.getContentDescription(): String =
+ 
+ fun Context.getIconRes() =
+     when (getEffectiveRingerMode()) {
+-        RINGER_MODE_NORMAL -> R.drawable.ic_ring_volume
+-        RINGER_MODE_VIBRATE -> R.drawable.ic_volume_ringer_vibrate
+-        else -> R.drawable.ic_ring_volume_off
++        RINGER_MODE_NORMAL -> R.drawable.ic_ring_volume_expressive
++        RINGER_MODE_VIBRATE -> R.drawable.ic_ring_volume_expressive_vibrate
++        else -> R.drawable.ic_ring_volume_expressive_off
+     }
+ 
+ fun Context.getEffectiveRingerMode(): Int {

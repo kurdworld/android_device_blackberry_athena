@@ -1,0 +1,7 @@
+diff --git a/sepolicy/vendor/vendor_dpmd.te b/sepolicy/vendor/vendor_dpmd.te
+index 08a7001..c9ee0c7 100644
+--- a/sepolicy/vendor/vendor_dpmd.te
++++ b/sepolicy/vendor/vendor_dpmd.te
+@@ -1 +1,2 @@
+ get_prop(vendor_dpmd, vendor_dpm_prop)
++get_prop(vendor_dataservice_app, vendor_dpm_prop)

@@ -1,38 +1,3 @@
-diff --git a/res/values/lineage_physical_keyboard.xml b/res/values/lineage_physical_keyboard.xml
-new file mode 100644
-index 00000000000..d428f7559dc
---- /dev/null
-+++ b/res/values/lineage_physical_keyboard.xml
-@@ -0,0 +1,29 @@
-+<?xml version="1.0" encoding="utf-8"?>
-+<!--
-+     SPDX-FileCopyrightText: The LineageOS Project
-+     SPDX-License-Identifier: Apache-2.0
-+-->
-+<resources>
-+    <string name="physical_keyboard_category">Physical keyboard</string>
-+    <string name="physical_keyboard_layout_title">Physical keyboard layout</string>
-+    <string name="physical_keyboard_layout_summary">Override the layout detected from the keyboard hardware</string>
-+
-+    <string name="physical_keyboard_layout_automatic">Automatic</string>
-+    <string name="physical_keyboard_layout_qwerty">QWERTY</string>
-+    <string name="physical_keyboard_layout_azerty">AZERTY</string>
-+    <string name="physical_keyboard_layout_qwertz">QWERTZ</string>
-+
-+    <string-array name="physical_keyboard_layout_entries">
-+        <item>@string/physical_keyboard_layout_automatic</item>
-+        <item>@string/physical_keyboard_layout_qwerty</item>
-+        <item>@string/physical_keyboard_layout_azerty</item>
-+        <item>@string/physical_keyboard_layout_qwertz</item>
-+    </string-array>
-+
-+    <string-array name="physical_keyboard_layout_values" translatable="false">
-+        <item>0</item>
-+        <item>1</item>
-+        <item>2</item>
-+        <item>3</item>
-+    </string-array>
-+</resources>
 diff --git a/res/xml/keyboard_settings.xml b/res/xml/keyboard_settings.xml
 index 106002680e9..1480641e0bc 100644
 --- a/res/xml/keyboard_settings.xml
@@ -59,18 +24,14 @@ index 106002680e9..1480641e0bc 100644
          android:key="input_assistance_category"
          android:title="@string/input_assistance">
 diff --git a/src/com/android/settings/inputmethod/KeyboardSettings.java b/src/com/android/settings/inputmethod/KeyboardSettings.java
-index fe5057baca9..5fc8dfd0a27 100644
+index fe5057baca9..b57cede0659 100644
 --- a/src/com/android/settings/inputmethod/KeyboardSettings.java
 +++ b/src/com/android/settings/inputmethod/KeyboardSettings.java
-@@ -22,10 +22,15 @@ import static android.app.admin.DevicePolicyResources.Strings.Settings.WORK_PROF
- 
+@@ -23,9 +23,11 @@ import static android.app.admin.DevicePolicyResources.Strings.Settings.WORK_PROF
  import android.app.settings.SettingsEnums;
  import android.content.Context;
-+import android.hardware.input.InputManager;
  import android.os.Bundle;
 +import android.provider.Settings.Secure;
-+import android.view.InputDevice;
-+import android.view.KeyEvent;
  
  import androidx.annotation.NonNull;
  import androidx.annotation.Nullable;
@@ -78,39 +39,18 @@ index fe5057baca9..5fc8dfd0a27 100644
  
  import com.android.settings.R;
  import com.android.settings.Utils;
-@@ -51,6 +56,31 @@ public class KeyboardSettings extends DashboardFragment {
+@@ -51,6 +53,10 @@ public class KeyboardSettings extends DashboardFragment {
      private static final String KEY_KEYBOARDS_CATEGORY = "keyboards_category";
      private static final String KEY_POINTER_CATEGORY = "pointer_category";
      private static final String KEY_TOUCH_HOVERING = "feature_touch_hovering";
 +    private static final String KEY_PHYSICAL_KEYBOARD_LAYOUT = "physical_keyboard_layout";
-+    private static final String SETTING_PHYSICAL_KEYBOARD_LAYOUT =
-+            "lineage_physical_keyboard_layout";
-+
-+    // Keycodes produced at the physical positions of Q, A, W, Z and Y, in that order.
-+    private static final int[] LAYOUT_QWERTY = {
-+            KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_W,
-+            KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_Y
-+    };
-+    private static final int[] LAYOUT_AZERTY = {
-+            KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_Z,
-+            KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_Y
-+    };
-+    private static final int[] LAYOUT_QWERTZ = {
-+            KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_W,
-+            KeyEvent.KEYCODE_Y, KeyEvent.KEYCODE_Z
-+    };
-+    // Every keycode a layout can produce at those positions; cleared before applying a layout.
-+    private static final int[] LAYOUT_REMAPPED_KEYS = {
-+            KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_W,
-+            KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_Y
-+    };
 +
 +    @Nullable
 +    private ListPreference mPhysicalKeyboardLayout;
  
      @Override
      public int getMetricsCategory() {
-@@ -62,6 +92,42 @@ public class KeyboardSettings extends DashboardFragment {
+@@ -62,6 +68,33 @@ public class KeyboardSettings extends DashboardFragment {
          return TAG;
      }
  
@@ -120,19 +60,13 @@ index fe5057baca9..5fc8dfd0a27 100644
 +
 +        mPhysicalKeyboardLayout = findPreference(KEY_PHYSICAL_KEYBOARD_LAYOUT);
 +        if (mPhysicalKeyboardLayout != null) {
-+            final int layout = getStoredKeyboardLayout();
-+            mPhysicalKeyboardLayout.setValue(Integer.toString(layout));
-+            mPhysicalKeyboardLayout.setSummary(mPhysicalKeyboardLayout.getEntry());
++            updateLayoutPreference();
 +            mPhysicalKeyboardLayout.setOnPreferenceChangeListener((preference, newValue) -> {
 +                final int value = Integer.parseInt((String) newValue);
 +                Secure.putInt(requireContext().getContentResolver(),
-+                        SETTING_PHYSICAL_KEYBOARD_LAYOUT, value);
-+                applyKeyboardLayout(value);
-+                final ListPreference list = (ListPreference) preference;
-+                final int index = list.findIndexOfValue((String) newValue);
-+                if (index >= 0) {
-+                    list.setSummary(list.getEntries()[index]);
-+                }
++                        PhysicalKeyboardLayoutUtils.SETTING_PHYSICAL_KEYBOARD_LAYOUT, value);
++                PhysicalKeyboardLayoutUtils.apply(requireContext(), value);
++                updateLayoutPreference();
 +                return true;
 +            });
 +        }
@@ -141,82 +75,238 @@ index fe5057baca9..5fc8dfd0a27 100644
 +    @Override
 +    public void onResume() {
 +        super.onResume();
-+        // Re-apply a layout the user picked, in case the input stack dropped the remappings.
 +        if (mPhysicalKeyboardLayout != null) {
-+            final int layout = getStoredKeyboardLayout();
-+            if (layout != 0) {
-+                applyKeyboardLayout(layout);
-+            }
++            PhysicalKeyboardLayoutUtils.applyStoredLayout(requireContext());
++            updateLayoutPreference();
 +        }
 +    }
 +
      @Override
      public void onCreate(Bundle icicle) {
          super.onCreate(icicle);
-@@ -85,6 +151,85 @@ public class KeyboardSettings extends DashboardFragment {
+@@ -85,6 +118,25 @@ public class KeyboardSettings extends DashboardFragment {
          }
      }
  
-+    private int getStoredKeyboardLayout() {
-+        final int layout = Secure.getInt(requireContext().getContentResolver(),
-+                SETTING_PHYSICAL_KEYBOARD_LAYOUT, 0);
-+        return (layout < 0 || layout > 3) ? 0 : layout;
++    private void updateLayoutPreference() {
++        if (mPhysicalKeyboardLayout == null) {
++            return;
++        }
++        final Context context = requireContext();
++        final int stored = PhysicalKeyboardLayoutUtils.getStoredLayout(context);
++        mPhysicalKeyboardLayout.setValue(Integer.toString(stored));
++        if (stored == PhysicalKeyboardLayoutUtils.LAYOUT_AUTOMATIC) {
++            final PhysicalKeyboardLayoutUtils.Resolution resolution =
++                    PhysicalKeyboardLayoutUtils.resolveAutomatic(context);
++            mPhysicalKeyboardLayout.setSummary(getString(
++                    R.string.physical_keyboard_layout_automatic_summary,
++                    getString(PhysicalKeyboardLayoutUtils.getLayoutLabelRes(resolution.layout)),
++                    getString(PhysicalKeyboardLayoutUtils.getSourceLabelRes(resolution.source))));
++        } else {
++            mPhysicalKeyboardLayout.setSummary(mPhysicalKeyboardLayout.getEntry());
++        }
 +    }
 +
-+    /**
-+     * Applies the user-selected layout on top of the layout detected from the keyboard hardware.
-+     * The layout is expressed as key remappings, so it takes effect immediately and is stored by
-+     * the input stack for the next boot.
-+     */
-+    private void applyKeyboardLayout(int layout) {
-+        final InputManager im = requireContext().getSystemService(InputManager.class);
-+        if (im == null) {
+     @Override
+     protected int getPreferenceScreenResId() {
+         return R.xml.keyboard_settings;
+diff --git a/src/com/android/settings/inputmethod/PhysicalKeyboardLayoutUtils.java b/src/com/android/settings/inputmethod/PhysicalKeyboardLayoutUtils.java
+new file mode 100644
+index 00000000000..cfbdbcdff6d
+--- /dev/null
++++ b/src/com/android/settings/inputmethod/PhysicalKeyboardLayoutUtils.java
+@@ -0,0 +1,319 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package com.android.settings.inputmethod;
++
++import android.content.Context;
++import android.hardware.input.InputManager;
++import android.hardware.input.InputManagerGlobal;
++import android.icu.util.ULocale;
++import android.os.LocaleList;
++import android.os.SystemProperties;
++import android.provider.Settings;
++import android.view.InputDevice;
++import android.view.KeyEvent;
++import android.view.inputmethod.InputMethodManager;
++import android.view.inputmethod.InputMethodSubtype;
++
++import com.android.settings.R;
++
++import java.util.Locale;
++
++public final class PhysicalKeyboardLayoutUtils {
++
++    public static final String SETTING_PHYSICAL_KEYBOARD_LAYOUT =
++            "lineage_physical_keyboard_layout";
++
++    public static final int LAYOUT_AUTOMATIC = 0;
++    public static final int LAYOUT_QWERTY = 1;
++    public static final int LAYOUT_AZERTY = 2;
++    public static final int LAYOUT_QWERTZ = 3;
++
++    public static final int SOURCE_HARDWARE = 0;
++    public static final int SOURCE_KEYBOARD_APP = 1;
++    public static final int SOURCE_LANGUAGE = 2;
++
++    private static final String TYPE_QWERTY = "qwerty";
++    private static final String TYPE_AZERTY = "azerty";
++    private static final String TYPE_QWERTZ = "qwertz";
++
++    private static final String STMPE_LAYOUT_QWERTY = "stmpe:qwerty";
++    private static final String STMPE_LAYOUT_AZERTY = "stmpe:azerty";
++    private static final String STMPE_LAYOUT_QWERTZ = "stmpe:qwertz";
++
++    private static final int[] KEYS_QWERTY = {
++            KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_W,
++            KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_Y
++    };
++    private static final int[] KEYS_AZERTY = {
++            KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_Z,
++            KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_Y
++    };
++    private static final int[] KEYS_QWERTZ = {
++            KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_W,
++            KeyEvent.KEYCODE_Y, KeyEvent.KEYCODE_Z
++    };
++    private static final int[] REMAPPED_KEYS = {
++            KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_W,
++            KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_Y
++    };
++
++    private PhysicalKeyboardLayoutUtils() {
++    }
++
++    public static final class Resolution {
++        public final int layout;
++        public final int source;
++
++        Resolution(int layout, int source) {
++            this.layout = layout;
++            this.source = source;
++        }
++    }
++
++    public static int getStoredLayout(Context context) {
++        final int layout = Settings.Secure.getInt(context.getContentResolver(),
++                SETTING_PHYSICAL_KEYBOARD_LAYOUT, LAYOUT_AUTOMATIC);
++        return (layout < LAYOUT_AUTOMATIC || layout > LAYOUT_QWERTZ)
++                ? LAYOUT_AUTOMATIC : layout;
++    }
++
++    public static void applyStoredLayout(Context context) {
++        apply(context, getStoredLayout(context));
++    }
++
++    public static void apply(Context context, int layout) {
++        final InputManager inputManager = context.getSystemService(InputManager.class);
++        if (inputManager == null) {
 +            return;
 +        }
-+        // Clear the letter remappings this setting owns.
-+        for (int key : LAYOUT_REMAPPED_KEYS) {
-+            im.remapModifierKey(key, key);
++        for (int key : REMAPPED_KEYS) {
++            inputManager.remapModifierKey(key, key);
 +        }
-+        if (layout == 0) {
++        final int targetLayout = layout == LAYOUT_AUTOMATIC
++                ? resolveAutomatic(context).layout : layout;
++        if (targetLayout == LAYOUT_AUTOMATIC) {
 +            return;
 +        }
-+        final int[] base = getBaseLayout(getDetectedKeyboardLayout());
-+        final int[] target;
-+        switch (layout) {
-+            case 1:
-+                target = LAYOUT_QWERTY;
-+                break;
-+            case 2:
-+                target = LAYOUT_AZERTY;
-+                break;
-+            case 3:
-+                target = LAYOUT_QWERTZ;
-+                break;
-+            default:
-+                return;
-+        }
++        final int[] base = keysForLayoutName(getDetectedHardwareLayout(context));
++        final int[] target = keysForLayout(targetLayout);
 +        for (int i = 0; i < base.length; i++) {
 +            if (base[i] != target[i]) {
-+                im.remapModifierKey(base[i], target[i]);
++                inputManager.remapModifierKey(base[i], target[i]);
 +            }
 +        }
++        applyStmpeKeyboardLayout(inputManager, targetLayout);
 +    }
 +
-+    private static int[] getBaseLayout(String layout) {
-+        if ("azerty".equals(layout)) {
-+            return LAYOUT_AZERTY;
++    private static void applyStmpeKeyboardLayout(InputManager inputManager, int targetLayout) {
++        final InputManagerGlobal inputManagerGlobal = InputManagerGlobal.getInstance();
++        if (inputManagerGlobal == null) {
++            return;
 +        }
-+        if ("qwertz".equals(layout)) {
-+            return LAYOUT_QWERTZ;
++        for (int id : inputManager.getInputDeviceIds()) {
++            final InputDevice device = inputManager.getInputDevice(id);
++            if (device == null) {
++                continue;
++            }
++            final String name = device.getName();
++            if (name == null || !name.startsWith("stmpe") || !name.contains("keypad")) {
++                continue;
++            }
++            inputManagerGlobal.setKeyboardLayoutOverrideForInputDevice(
++                    device.getIdentifier(), stmpeLayoutDescriptor(targetLayout));
++            return;
 +        }
-+        return LAYOUT_QWERTY;
 +    }
 +
-+    private String getDetectedKeyboardLayout() {
-+        final InputManager im = requireContext().getSystemService(InputManager.class);
-+        if (im != null) {
-+            for (int id : im.getInputDeviceIds()) {
-+                final InputDevice device = im.getInputDevice(id);
++    private static String stmpeLayoutDescriptor(int layout) {
++        switch (layout) {
++            case LAYOUT_AZERTY:
++                return STMPE_LAYOUT_AZERTY;
++            case LAYOUT_QWERTZ:
++                return STMPE_LAYOUT_QWERTZ;
++            default:
++                return STMPE_LAYOUT_QWERTY;
++        }
++    }
++
++    public static Resolution resolveAutomatic(Context context) {
++        final String hardware = getDetectedHardwareLayout(context);
++        if (!TYPE_QWERTY.equals(hardware)) {
++            return new Resolution(layoutForName(hardware), SOURCE_HARDWARE);
++        }
++        final String keyboardApp = getKeyboardAppLayout(context);
++        if (keyboardApp != null) {
++            return new Resolution(layoutForName(keyboardApp), SOURCE_KEYBOARD_APP);
++        }
++        return new Resolution(layoutForName(getLocaleLayout()), SOURCE_LANGUAGE);
++    }
++
++    public static int getLayoutLabelRes(int layout) {
++        switch (layout) {
++            case LAYOUT_QWERTY:
++                return R.string.physical_keyboard_layout_qwerty;
++            case LAYOUT_AZERTY:
++                return R.string.physical_keyboard_layout_azerty;
++            case LAYOUT_QWERTZ:
++                return R.string.physical_keyboard_layout_qwertz;
++            default:
++                return R.string.time_format_automatic;
++        }
++    }
++
++    public static int getSourceLabelRes(int source) {
++        switch (source) {
++            case SOURCE_HARDWARE:
++                return R.string.physical_keyboard_layout_source_hardware;
++            case SOURCE_KEYBOARD_APP:
++                return R.string.physical_keyboard_layout_source_keyboard_app;
++            default:
++                return R.string.physical_keyboard_layout_source_language;
++        }
++    }
++
++    private static String getDetectedHardwareLayout(Context context) {
++        final InputManager inputManager = context.getSystemService(InputManager.class);
++        if (inputManager != null) {
++            for (int id : inputManager.getInputDeviceIds()) {
++                final InputDevice device = inputManager.getInputDevice(id);
 +                if (device == null) {
 +                    continue;
 +                }
@@ -224,18 +314,251 @@ index fe5057baca9..5fc8dfd0a27 100644
 +                if (name == null || !name.startsWith("stmpe")) {
 +                    continue;
 +                }
-+                if (name.contains("azerty")) {
-+                    return "azerty";
++                if (name.contains(TYPE_AZERTY)) {
++                    return TYPE_AZERTY;
 +                }
-+                if (name.contains("qwertz")) {
-+                    return "qwertz";
++                if (name.contains(TYPE_QWERTZ)) {
++                    return TYPE_QWERTZ;
 +                }
-+                return "qwerty";
++                return TYPE_QWERTY;
 +            }
 +        }
-+        return "qwerty";
++        final String bootLayout = SystemProperties.get("ro.hwf.keypadlanguage", "");
++        if (bootLayout.contains(TYPE_AZERTY)) {
++            return TYPE_AZERTY;
++        }
++        if (bootLayout.contains(TYPE_QWERTZ)) {
++            return TYPE_QWERTZ;
++        }
++        return TYPE_QWERTY;
 +    }
 +
++    private static String getKeyboardAppLayout(Context context) {
++        final InputMethodManager inputMethodManager =
++                context.getSystemService(InputMethodManager.class);
++        if (inputMethodManager == null) {
++            return null;
++        }
++        final InputMethodSubtype subtype =
++                inputMethodManager.getCurrentInputMethodSubtype();
++        if (subtype == null) {
++            return null;
++        }
++        final String layoutType = subtype.getPhysicalKeyboardHintLayoutType();
++        if (TYPE_QWERTY.equals(layoutType) || TYPE_AZERTY.equals(layoutType)
++                || TYPE_QWERTZ.equals(layoutType)) {
++            return layoutType;
++        }
++        final ULocale languageTag = subtype.getPhysicalKeyboardHintLanguageTag();
++        return languageTag == null ? null : layoutForLocale(languageTag.toLocale());
++    }
++
++    private static String getLocaleLayout() {
++        final LocaleList locales = LocaleList.getDefault();
++        final Locale primary = locales.size() > 0 ? locales.get(0) : Locale.getDefault();
++        return layoutForLocale(primary);
++    }
++
++    private static String layoutForLocale(Locale locale) {
++        if (locale == null) {
++            return TYPE_QWERTY;
++        }
++        final String language = locale.getLanguage();
++        final String country = locale.getCountry();
++        if ("CA".equals(country)) {
++            return TYPE_QWERTY;
++        }
++        if ("CH".equals(country) || "LU".equals(country)) {
++            return TYPE_QWERTZ;
++        }
++        if ("MA".equals(country) || "DZ".equals(country) || "TN".equals(country)) {
++            return TYPE_AZERTY;
++        }
++        switch (language) {
++            case "fr":
++            case "br":
++            case "co":
++            case "oc":
++                return TYPE_AZERTY;
++            case "nl":
++                return "BE".equals(country) ? TYPE_AZERTY : TYPE_QWERTY;
++            case "de":
++            case "cs":
++            case "sk":
++            case "hu":
++            case "sl":
++            case "hr":
++            case "sr":
++            case "sh":
++            case "bs":
++            case "cnr":
++            case "sq":
++            case "mk":
++            case "lb":
++            case "rm":
++            case "hsb":
++            case "dsb":
++                return TYPE_QWERTZ;
++            default:
++                return TYPE_QWERTY;
++        }
++    }
++
++    private static int[] keysForLayoutName(String layout) {
++        if (TYPE_AZERTY.equals(layout)) {
++            return KEYS_AZERTY;
++        }
++        if (TYPE_QWERTZ.equals(layout)) {
++            return KEYS_QWERTZ;
++        }
++        return KEYS_QWERTY;
++    }
++
++    private static int[] keysForLayout(int layout) {
++        switch (layout) {
++            case LAYOUT_AZERTY:
++                return KEYS_AZERTY;
++            case LAYOUT_QWERTZ:
++                return KEYS_QWERTZ;
++            default:
++                return KEYS_QWERTY;
++        }
++    }
++
++    private static int layoutForName(String layout) {
++        if (TYPE_AZERTY.equals(layout)) {
++            return LAYOUT_AZERTY;
++        }
++        if (TYPE_QWERTZ.equals(layout)) {
++            return LAYOUT_QWERTZ;
++        }
++        return LAYOUT_QWERTY;
++    }
++}
+diff --git a/src/com/android/settings/SettingsInitialize.java b/src/com/android/settings/SettingsInitialize.java
+index e40ef594d4e..8d7db2bc6ca 100644
+--- a/src/com/android/settings/SettingsInitialize.java
++++ b/src/com/android/settings/SettingsInitialize.java
+@@ -41,6 +41,7 @@ import androidx.annotation.VisibleForTesting;
+ import com.android.settings.activityembedding.ActivityEmbeddingUtils;
+ import com.android.settings.core.instrumentation.ElapsedTimeUtils;
+ import com.android.settings.homepage.DeepLinkHomepageActivity;
++import com.android.settings.inputmethod.PhysicalKeyboardLayoutUtils;
+ import com.android.settings.search.SearchStateReceiver;
+ import com.android.settingslib.utils.ThreadUtils;
+ 
+@@ -62,6 +63,14 @@ public class SettingsInitialize extends BroadcastReceiver {
+ 
      @Override
-     protected int getPreferenceScreenResId() {
-         return R.xml.keyboard_settings;
+     public void onReceive(Context context, Intent broadcast) {
++        if (Intent.ACTION_LOCALE_CHANGED.equals(broadcast.getAction())) {
++            if (UserHandle.myUserId() == UserHandle.USER_SYSTEM) {
++                final Context appContext = context.getApplicationContext();
++                ThreadUtils.postOnBackgroundThread(
++                        () -> PhysicalKeyboardLayoutUtils.applyStoredLayout(appContext));
++            }
++            return;
++        }
+         final UserManager um = (UserManager) context.getSystemService(Context.USER_SERVICE);
+         UserInfo userInfo = um.getUserInfo(UserHandle.myUserId());
+         final PackageManager pm = context.getPackageManager();
+@@ -72,6 +81,11 @@ public class SettingsInitialize extends BroadcastReceiver {
+         enableTwoPaneDeepLinkActivityIfNecessary(pm, context);
+         storeSuwCompleteTimestamp(context, broadcast);
+         syncRegulatoryInfoVisibility(context, pm);
++        if (UserHandle.myUserId() == UserHandle.USER_SYSTEM) {
++            final Context appContext = context.getApplicationContext();
++            ThreadUtils.postOnBackgroundThread(
++                    () -> PhysicalKeyboardLayoutUtils.applyStoredLayout(appContext));
++        }
+     }
+ 
+     private void managedProfileSetup(Context context, final PackageManager pm, Intent broadcast,
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 8d0b69efbc3..994fa217b27 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -243,6 +243,7 @@
+             <intent-filter>
+                 <action android:name="android.intent.action.USER_INITIALIZE"/>
+                 <action android:name="android.intent.action.PRE_BOOT_COMPLETED"/>
++                <action android:name="android.intent.action.LOCALE_CHANGED"/>
+                 <action android:name="com.google.android.setupwizard.SETUP_WIZARD_FINISHED"/>
+             </intent-filter>
+         </receiver>
+diff --git a/src/com/android/settings/inputmethod/PhysicalKeyboardFragment.java b/src/com/android/settings/inputmethod/PhysicalKeyboardFragment.java
+index dffdaf365e1..ebdf3e1bea4 100644
+--- a/src/com/android/settings/inputmethod/PhysicalKeyboardFragment.java
++++ b/src/com/android/settings/inputmethod/PhysicalKeyboardFragment.java
+@@ -51,6 +51,8 @@ import com.android.settings.search.BaseSearchIndexProvider;
+ import com.android.settingslib.search.SearchIndexable;
+ import com.android.settingslib.utils.ThreadUtils;
+ 
++import lineageos.preference.SelfRemovingPreference;
++
+ import java.text.Collator;
+ import java.util.ArrayList;
+ import java.util.List;
+@@ -65,6 +67,7 @@ public final class PhysicalKeyboardFragment extends DashboardFragment
+     private static final String KEYBOARD_OPTIONS_CATEGORY = "keyboard_options_category";
+     private static final String KEYBOARD_A11Y_CATEGORY = "keyboard_a11y_category";
+     private static final String KEYBOARD_EXTRAS_CATEGORY = "keyboard_extras_category";
++    private static final String ADVANCED_KEYBOARD_SETTINGS = "advanced_keyboard_settings";
+     private static final String ACCESSIBILITY_BOUNCE_KEYS = "accessibility_bounce_keys";
+     private static final String ACCESSIBILITY_SLOW_KEYS = "accessibility_slow_keys";
+     private static final String ACCESSIBILITY_STICKY_KEYS = "accessibility_sticky_keys";
+@@ -137,13 +140,18 @@ public final class PhysicalKeyboardFragment extends DashboardFragment
+     public void onCreatePreferences(Bundle bundle, String s) {
+         super.onCreatePreferences(bundle, s);
+         Activity activity = Preconditions.checkNotNull(getActivity());
+-        addPreferencesFromResource(R.xml.physical_keyboard_settings);
+         mIm = Preconditions.checkNotNull(activity.getSystemService(InputManager.class));
+         mImm = Preconditions.checkNotNull(activity.getSystemService(InputMethodManager.class));
+         mKeyboardAssistanceCategory = Preconditions.checkNotNull(
+                 findPreference(KEYBOARD_OPTIONS_CATEGORY));
+         mKeyboardExtrasCategory = Preconditions.checkNotNull(
+                 findPreference(KEYBOARD_EXTRAS_CATEGORY));
++        Preference advancedKeyboardSettings =
++                mKeyboardExtrasCategory.findPreference(ADVANCED_KEYBOARD_SETTINGS);
++        if (advancedKeyboardSettings instanceof SelfRemovingPreference
++                && !((SelfRemovingPreference) advancedKeyboardSettings).isAvailable()) {
++            mKeyboardExtrasCategory.setVisible(false);
++        }
+ 
+         mKeyboardA11yCategory = Objects.requireNonNull(findPreference(KEYBOARD_A11Y_CATEGORY));
+         mAccessibilityBounceKeys = Objects.requireNonNull(
+@@ -187,6 +195,8 @@ public final class PhysicalKeyboardFragment extends DashboardFragment
+         if (isAutoSelection(bundle, inputDeviceIdentifier)) {
+             showEnabledLocalesKeyboardLayoutList(inputDeviceIdentifier);
+         }
++        final Context prefContext = getPrefContext();
++        updateHardKeyboards(prefContext, getHardKeyboards(prefContext));
+     }
+ 
+     private static boolean isAutoSelection(Bundle bundle, InputDeviceIdentifier identifier) {
+@@ -210,7 +220,6 @@ public final class PhysicalKeyboardFragment extends DashboardFragment
+     @Override
+     public void onResume() {
+         super.onResume();
+-        mLastHardKeyboards.clear();
+         scheduleUpdateHardKeyboards();
+         mIm.registerInputDeviceListener(this, null);
+         Objects.requireNonNull(mAccessibilityBounceKeys).setOnPreferenceChangeListener(
+@@ -227,7 +236,6 @@ public final class PhysicalKeyboardFragment extends DashboardFragment
+     @Override
+     public void onPause() {
+         super.onPause();
+-        mLastHardKeyboards.clear();
+         mIm.unregisterInputDeviceListener(this);
+         Objects.requireNonNull(mAccessibilityBounceKeys).setOnPreferenceChangeListener(null);
+         Objects.requireNonNull(mAccessibilitySlowKeys).setOnPreferenceChangeListener(null);
+@@ -274,6 +282,9 @@ public final class PhysicalKeyboardFragment extends DashboardFragment
+             // Nothing has changed.  Ignore.
+             return;
+         }
++        if (newHardKeyboards.isEmpty()) {
++            return;
++        }
+ 
+         // TODO(yukawa): Maybe we should follow the style used in ConnectedDeviceDashboardFragment.
+ 

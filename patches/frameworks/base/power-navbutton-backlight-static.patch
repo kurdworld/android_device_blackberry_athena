@@ -2,10 +2,11 @@ diff --git a/services/core/java/com/android/server/power/PowerManagerService.jav
 index e6b014e099dc..19942b61abfc 100644
 --- a/services/core/java/com/android/server/power/PowerManagerService.java
 +++ b/services/core/java/com/android/server/power/PowerManagerService.java
-@@ -385,6 +385,10 @@ public final class PowerManagerService extends SystemService
+@@ -385,6 +385,11 @@ public final class PowerManagerService extends SystemService
      private LogicalLight mKeyboardLight;
  
      private int mButtonTimeout;
++    private int mKeyboardTimeout;
 +    // Follow the per-window button brightness override for the capacitive
 +    // navigation keys. When off, the keys use the fixed button_brightness
 +    // setting instead, which keeps them steady while windows come and go.

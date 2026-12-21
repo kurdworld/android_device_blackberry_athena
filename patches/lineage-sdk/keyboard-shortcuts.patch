@@ -1,0 +1,640 @@
+diff --git a/sdk/src/java/lineageos/providers/LineageSettings.java b/sdk/src/java/lineageos/providers/LineageSettings.java
+index de71d15..6e89397 100644
+--- a/sdk/src/java/lineageos/providers/LineageSettings.java
++++ b/sdk/src/java/lineageos/providers/LineageSettings.java
+@@ -379,6 +379,13 @@ public final class LineageSettings {
+     private static final Validator sBlackBerryKeyActionValidator =
+             new InclusiveIntegerRangeValidator(0, 4);
+ 
++    private static final Validator sBlackBerryKeyboardShortcutValidator = new Validator() {
++        @Override
++        public boolean validate(String value) {
++            return org.lineageos.internal.util.BlackBerryKeys.isValidKeyboardShortcut(value);
++        }
++    };
++
+     private static final Validator sAlwaysTrueValidator = new Validator() {
+         @Override
+         public boolean validate(String value) {
+@@ -1347,6 +1354,128 @@ public final class LineageSettings {
+         public static final String BLACKBERRY_KEY_CONVENIENCE_DOUBLE_PRESS_CUSTOM_APP =
+                 "blackberry_key_convenience_double_press_custom_app";
+ 
++        /**
++         * Per-letter keyboard shortcuts. Values are action descriptors:
++         * app:&lt;component&gt;, dial:&lt;number&gt;, sms:&lt;number&gt;,
++         * mail:&lt;address&gt; or action:&lt;name&gt;.
++         */
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_A =
++                "blackberry_keyboard_shortcut_short_a";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_B =
++                "blackberry_keyboard_shortcut_short_b";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_C =
++                "blackberry_keyboard_shortcut_short_c";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_D =
++                "blackberry_keyboard_shortcut_short_d";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_E =
++                "blackberry_keyboard_shortcut_short_e";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_F =
++                "blackberry_keyboard_shortcut_short_f";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_G =
++                "blackberry_keyboard_shortcut_short_g";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_H =
++                "blackberry_keyboard_shortcut_short_h";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_I =
++                "blackberry_keyboard_shortcut_short_i";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_J =
++                "blackberry_keyboard_shortcut_short_j";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_K =
++                "blackberry_keyboard_shortcut_short_k";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_L =
++                "blackberry_keyboard_shortcut_short_l";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_M =
++                "blackberry_keyboard_shortcut_short_m";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_N =
++                "blackberry_keyboard_shortcut_short_n";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_O =
++                "blackberry_keyboard_shortcut_short_o";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_P =
++                "blackberry_keyboard_shortcut_short_p";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_Q =
++                "blackberry_keyboard_shortcut_short_q";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_R =
++                "blackberry_keyboard_shortcut_short_r";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_S =
++                "blackberry_keyboard_shortcut_short_s";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_T =
++                "blackberry_keyboard_shortcut_short_t";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_U =
++                "blackberry_keyboard_shortcut_short_u";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_V =
++                "blackberry_keyboard_shortcut_short_v";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_W =
++                "blackberry_keyboard_shortcut_short_w";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_X =
++                "blackberry_keyboard_shortcut_short_x";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_Y =
++                "blackberry_keyboard_shortcut_short_y";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_Z =
++                "blackberry_keyboard_shortcut_short_z";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_A =
++                "blackberry_keyboard_shortcut_long_a";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_B =
++                "blackberry_keyboard_shortcut_long_b";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_C =
++                "blackberry_keyboard_shortcut_long_c";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_D =
++                "blackberry_keyboard_shortcut_long_d";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_E =
++                "blackberry_keyboard_shortcut_long_e";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_F =
++                "blackberry_keyboard_shortcut_long_f";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_G =
++                "blackberry_keyboard_shortcut_long_g";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_H =
++                "blackberry_keyboard_shortcut_long_h";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_I =
++                "blackberry_keyboard_shortcut_long_i";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_J =
++                "blackberry_keyboard_shortcut_long_j";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_K =
++                "blackberry_keyboard_shortcut_long_k";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_L =
++                "blackberry_keyboard_shortcut_long_l";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_M =
++                "blackberry_keyboard_shortcut_long_m";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_N =
++                "blackberry_keyboard_shortcut_long_n";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_O =
++                "blackberry_keyboard_shortcut_long_o";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_P =
++                "blackberry_keyboard_shortcut_long_p";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_Q =
++                "blackberry_keyboard_shortcut_long_q";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_R =
++                "blackberry_keyboard_shortcut_long_r";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_S =
++                "blackberry_keyboard_shortcut_long_s";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_T =
++                "blackberry_keyboard_shortcut_long_t";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_U =
++                "blackberry_keyboard_shortcut_long_u";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_V =
++                "blackberry_keyboard_shortcut_long_v";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_W =
++                "blackberry_keyboard_shortcut_long_w";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_X =
++                "blackberry_keyboard_shortcut_long_x";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_Y =
++                "blackberry_keyboard_shortcut_long_y";
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_LONG_Z =
++                "blackberry_keyboard_shortcut_long_z";
++
++        /**
++         * Whether the stock long-press shortcut defaults were applied for this user.
++         */
++        public static final String BLACKBERRY_KEYBOARD_SHORTCUT_DEFAULTS_APPLIED =
++                "blackberry_keyboard_shortcut_defaults_applied";
++        /** @hide */
++        public static final Validator BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR =
++                sBlackBerryKeyboardShortcutValidator;
++        /** @hide */
++        public static final Validator BLACKBERRY_KEYBOARD_SHORTCUT_DEFAULTS_APPLIED_VALIDATOR =
++                sBooleanValidator;
++
+         /**
+          * Whether to wake the screen with the home key, the value is boolean.
+          * 0 = 0ff, 1 = on
+@@ -2310,6 +2439,112 @@ public final class LineageSettings {
+                     sAlwaysTrueValidator);
+             VALIDATORS.put(BLACKBERRY_KEY_CONVENIENCE_DOUBLE_PRESS_CUSTOM_APP,
+                     sAlwaysTrueValidator);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_A,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_B,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_C,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_D,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_E,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_F,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_G,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_H,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_I,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_J,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_K,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_L,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_M,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_N,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_O,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_P,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_Q,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_R,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_S,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_T,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_U,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_V,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_W,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_X,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_Y,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_Z,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_A,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_B,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_C,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_D,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_E,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_F,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_G,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_H,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_I,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_J,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_K,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_L,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_M,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_N,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_O,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_P,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_Q,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_R,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_S,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_T,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_U,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_V,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_W,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_X,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_Y,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_LONG_Z,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_VALIDATOR);
++            VALIDATORS.put(BLACKBERRY_KEYBOARD_SHORTCUT_DEFAULTS_APPLIED,
++                    BLACKBERRY_KEYBOARD_SHORTCUT_DEFAULTS_APPLIED_VALIDATOR);
+             VALIDATORS.put(HOME_WAKE_SCREEN, HOME_WAKE_SCREEN_VALIDATOR);
+             VALIDATORS.put(ASSIST_WAKE_SCREEN, ASSIST_WAKE_SCREEN_VALIDATOR);
+             VALIDATORS.put(APP_SWITCH_WAKE_SCREEN, APP_SWITCH_WAKE_SCREEN_VALIDATOR);
+diff --git a/sdk/src/java/org/lineageos/internal/util/BlackBerryKeys.java b/sdk/src/java/org/lineageos/internal/util/BlackBerryKeys.java
+index ad46833..80b24c8 100644
+--- a/sdk/src/java/org/lineageos/internal/util/BlackBerryKeys.java
++++ b/sdk/src/java/org/lineageos/internal/util/BlackBerryKeys.java
+@@ -5,8 +5,10 @@
+ 
+ package org.lineageos.internal.util;
+ 
++import android.content.ComponentName;
+ import android.content.ContentResolver;
+ import android.provider.Settings;
++import android.view.KeyEvent;
+ 
+ import lineageos.providers.LineageSettings;
+ 
+@@ -43,6 +45,85 @@ public final class BlackBerryKeys {
+         }
+     }
+ 
++    public static final int KEYBOARD_SHORTCUT_COUNT = 26;
++
++    /**
++     * Internal broadcast sent by the stock Launcher3 so system_server can run
++     * a shortcut chosen with a plain letter on the home screen.
++     */
++    public static final String ACTION_KEYBOARD_SHORTCUT =
++            "org.lineageos.internal.action.BLACKBERRY_KEYBOARD_SHORTCUT";
++    public static final String EXTRA_SHORTCUT_LETTER = "letter";
++    public static final String EXTRA_SHORTCUT_GESTURE = "gesture";
++
++    public static final String SHORTCUT_TYPE_APP = "app";
++    public static final String SHORTCUT_TYPE_DIAL = "dial";
++    public static final String SHORTCUT_TYPE_SMS = "sms";
++    public static final String SHORTCUT_TYPE_MAIL = "mail";
++    public static final String SHORTCUT_TYPE_ACTION = "action";
++
++    public static final String SHORTCUT_ACTION_FLASHLIGHT = "FLASHLIGHT";
++    public static final String SHORTCUT_ACTION_NEW_CALENDAR_EVENT = "NEW_CALENDAR_EVENT";
++
++    private static final String[][] KEYBOARD_SHORTCUT_SETTINGS = {
++            {
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_A,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_B,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_C,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_D,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_E,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_F,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_G,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_H,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_I,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_J,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_K,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_L,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_M,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_N,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_O,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_P,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_Q,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_R,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_S,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_T,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_U,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_V,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_W,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_X,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_Y,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_SHORT_Z,
++            },
++            {
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_A,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_B,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_C,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_D,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_E,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_F,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_G,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_H,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_I,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_J,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_K,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_L,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_M,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_N,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_O,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_P,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_Q,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_R,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_S,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_T,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_U,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_V,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_W,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_X,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_Y,
++                    LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_LONG_Z,
++            },
++    };
++
+     private static final String LEGACY_SYM_ACTION = "blackberry_key_sym_action";
+     private static final String LEGACY_FUNCTION_ACTION = "blackberry_key_function_action";
+     private static final String LEGACY_CONVENIENCE_ACTION =
+@@ -204,4 +285,82 @@ public final class BlackBerryKeys {
+         }
+         return null;
+     }
++
++    public static String keyboardShortcutSetting(int letterIndex, Gesture gesture) {
++        if (letterIndex < 0 || letterIndex >= KEYBOARD_SHORTCUT_COUNT) {
++            throw new IllegalArgumentException("Invalid shortcut letter index: " + letterIndex);
++        }
++        switch (gesture) {
++            case SHORT_PRESS:
++                return KEYBOARD_SHORTCUT_SETTINGS[0][letterIndex];
++            case LONG_PRESS:
++                return KEYBOARD_SHORTCUT_SETTINGS[1][letterIndex];
++            default:
++                throw new IllegalArgumentException("Invalid shortcut gesture: " + gesture);
++        }
++    }
++
++    public static int keyboardShortcutIndexOfKeyCode(int keyCode) {
++        if (keyCode < KeyEvent.KEYCODE_A || keyCode > KeyEvent.KEYCODE_Z) {
++            return -1;
++        }
++        return keyCode - KeyEvent.KEYCODE_A;
++    }
++
++    public static String getKeyboardShortcut(ContentResolver cr, int letterIndex,
++            Gesture gesture, int user) {
++        final String value = LineageSettings.System.getStringForUser(cr,
++                keyboardShortcutSetting(letterIndex, gesture), user);
++        return value == null || value.isEmpty() ? null : value;
++    }
++
++    public static String shortcutDescriptor(String type, String value) {
++        return type + ":" + (value == null ? "" : value);
++    }
++
++    /**
++     * Whether the value is one of the self-describing shortcut descriptors.
++     * An empty value removes the shortcut.
++     */
++    public static boolean isValidKeyboardShortcut(String value) {
++        if (value == null || value.isEmpty()) {
++            return true;
++        }
++        final int separator = value.indexOf(':');
++        if (separator <= 0) {
++            return false;
++        }
++        final String type = value.substring(0, separator);
++        final String arg = value.substring(separator + 1);
++        if (SHORTCUT_TYPE_APP.equals(type)) {
++            return ComponentName.unflattenFromString(arg) != null;
++        }
++        if (SHORTCUT_TYPE_DIAL.equals(type) || SHORTCUT_TYPE_SMS.equals(type)) {
++            return !arg.isEmpty();
++        }
++        if (SHORTCUT_TYPE_MAIL.equals(type)) {
++            return true;
++        }
++        if (SHORTCUT_TYPE_ACTION.equals(type)) {
++            return isKnownShortcutAction(arg);
++        }
++        return false;
++    }
++
++    public static boolean isKnownShortcutAction(String name) {
++        if (name == null) {
++            return false;
++        }
++        if (SHORTCUT_ACTION_FLASHLIGHT.equals(name)
++                || SHORTCUT_ACTION_NEW_CALENDAR_EVENT.equals(name)) {
++            return true;
++        }
++        try {
++            final DeviceKeysConstants.Action action = DeviceKeysConstants.Action.valueOf(name);
++            return action != DeviceKeysConstants.Action.NOTHING
++                    && action != DeviceKeysConstants.Action.LAUNCH_APP;
++        } catch (IllegalArgumentException e) {
++            return false;
++        }
++    }
+ }
+diff --git a/sdk/src/java/org/lineageos/internal/util/PhysicalKeyboardLayout.java b/sdk/src/java/org/lineageos/internal/util/PhysicalKeyboardLayout.java
+new file mode 100644
+index 0000000..c9104f8
+--- /dev/null
++++ b/sdk/src/java/org/lineageos/internal/util/PhysicalKeyboardLayout.java
+@@ -0,0 +1,190 @@
++/*
++ * SPDX-FileCopyrightText: 2026 The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.internal.util;
++
++import android.content.Context;
++import android.hardware.input.InputManager;
++import android.icu.util.ULocale;
++import android.os.LocaleList;
++import android.os.SystemProperties;
++import android.provider.Settings;
++import android.view.InputDevice;
++import android.view.inputmethod.InputMethodManager;
++import android.view.inputmethod.InputMethodSubtype;
++
++import java.util.Locale;
++
++/**
++ * Resolves the physical keyboard layout used by the KEY2. This mirrors the
++ * resolver used by Settings to remap the input device so the editor always
++ * draws the same physical key order as the running keyboard.
++ */
++public final class PhysicalKeyboardLayout {
++    public static final String SETTING_PHYSICAL_KEYBOARD_LAYOUT =
++            "lineage_physical_keyboard_layout";
++
++    public static final int LAYOUT_AUTOMATIC = 0;
++    public static final int LAYOUT_QWERTY = 1;
++    public static final int LAYOUT_AZERTY = 2;
++    public static final int LAYOUT_QWERTZ = 3;
++
++    public static final int SOURCE_HARDWARE = 0;
++    public static final int SOURCE_KEYBOARD_APP = 1;
++    public static final int SOURCE_LANGUAGE = 2;
++
++    private static final String TYPE_QWERTY = "qwerty";
++    private static final String TYPE_AZERTY = "azerty";
++    private static final String TYPE_QWERTZ = "qwertz";
++
++    private PhysicalKeyboardLayout() {
++    }
++
++    public static final class Resolution {
++        public final int layout;
++        public final int source;
++
++        Resolution(int layout, int source) {
++            this.layout = layout;
++            this.source = source;
++        }
++    }
++
++    public static int getStoredLayout(Context context) {
++        final int layout = Settings.Secure.getInt(context.getContentResolver(),
++                SETTING_PHYSICAL_KEYBOARD_LAYOUT, LAYOUT_AUTOMATIC);
++        return layout < LAYOUT_AUTOMATIC || layout > LAYOUT_QWERTZ
++                ? LAYOUT_AUTOMATIC : layout;
++    }
++
++    public static int getActiveLayout(Context context) {
++        final int stored = getStoredLayout(context);
++        return stored == LAYOUT_AUTOMATIC ? resolveAutomatic(context).layout : stored;
++    }
++
++    public static Resolution resolveAutomatic(Context context) {
++        final String hardware = getDetectedHardwareLayout(context);
++        if (!TYPE_QWERTY.equals(hardware)) {
++            return new Resolution(layoutForName(hardware), SOURCE_HARDWARE);
++        }
++        final String keyboardApp = getKeyboardAppLayout(context);
++        if (keyboardApp != null) {
++            return new Resolution(layoutForName(keyboardApp), SOURCE_KEYBOARD_APP);
++        }
++        return new Resolution(layoutForName(getLocaleLayout()), SOURCE_LANGUAGE);
++    }
++
++    public static int layoutForName(String layout) {
++        if (TYPE_AZERTY.equals(layout)) {
++            return LAYOUT_AZERTY;
++        }
++        if (TYPE_QWERTZ.equals(layout)) {
++            return LAYOUT_QWERTZ;
++        }
++        return LAYOUT_QWERTY;
++    }
++
++    private static String getDetectedHardwareLayout(Context context) {
++        final InputManager inputManager = context.getSystemService(InputManager.class);
++        if (inputManager != null) {
++            for (int id : inputManager.getInputDeviceIds()) {
++                final InputDevice device = inputManager.getInputDevice(id);
++                if (device == null) {
++                    continue;
++                }
++                final String name = device.getName();
++                if (name == null || !name.startsWith("stmpe")) {
++                    continue;
++                }
++                if (name.contains(TYPE_AZERTY)) {
++                    return TYPE_AZERTY;
++                }
++                if (name.contains(TYPE_QWERTZ)) {
++                    return TYPE_QWERTZ;
++                }
++                return TYPE_QWERTY;
++            }
++        }
++        final String bootLayout = SystemProperties.get("ro.hwf.keypadlanguage", "");
++        if (bootLayout.contains(TYPE_AZERTY)) {
++            return TYPE_AZERTY;
++        }
++        if (bootLayout.contains(TYPE_QWERTZ)) {
++            return TYPE_QWERTZ;
++        }
++        return TYPE_QWERTY;
++    }
++
++    private static String getKeyboardAppLayout(Context context) {
++        final InputMethodManager inputMethodManager =
++                context.getSystemService(InputMethodManager.class);
++        if (inputMethodManager == null) {
++            return null;
++        }
++        final InputMethodSubtype subtype =
++                inputMethodManager.getCurrentInputMethodSubtype();
++        if (subtype == null) {
++            return null;
++        }
++        final String layoutType = subtype.getPhysicalKeyboardHintLayoutType();
++        if (TYPE_QWERTY.equals(layoutType) || TYPE_AZERTY.equals(layoutType)
++                || TYPE_QWERTZ.equals(layoutType)) {
++            return layoutType;
++        }
++        final ULocale languageTag = subtype.getPhysicalKeyboardHintLanguageTag();
++        return languageTag == null ? null : layoutForLocale(languageTag.toLocale());
++    }
++
++    private static String getLocaleLayout() {
++        final LocaleList locales = LocaleList.getDefault();
++        final Locale primary = locales.size() > 0 ? locales.get(0) : Locale.getDefault();
++        return layoutForLocale(primary);
++    }
++
++    private static String layoutForLocale(Locale locale) {
++        if (locale == null) {
++            return TYPE_QWERTY;
++        }
++        final String language = locale.getLanguage();
++        final String country = locale.getCountry();
++        if ("CA".equals(country)) {
++            return TYPE_QWERTY;
++        }
++        if ("CH".equals(country) || "LU".equals(country)) {
++            return TYPE_QWERTZ;
++        }
++        if ("MA".equals(country) || "DZ".equals(country) || "TN".equals(country)) {
++            return TYPE_AZERTY;
++        }
++        switch (language) {
++            case "fr":
++            case "br":
++            case "co":
++            case "oc":
++                return TYPE_AZERTY;
++            case "nl":
++                return "BE".equals(country) ? TYPE_AZERTY : TYPE_QWERTY;
++            case "de":
++            case "cs":
++            case "sk":
++            case "hu":
++            case "sl":
++            case "hr":
++            case "sr":
++            case "sh":
++            case "bs":
++            case "cnr":
++            case "sq":
++            case "mk":
++            case "lb":
++            case "rm":
++            case "hsb":
++            case "dsb":
++                return TYPE_QWERTZ;
++            default:
++                return TYPE_QWERTY;
++        }
++    }
++}

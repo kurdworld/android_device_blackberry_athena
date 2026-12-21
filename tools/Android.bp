@@ -20,3 +20,19 @@ prebuilt_etc {
     sub_dir: "init",
     system_ext_specific: true,
 }
+
+sh_binary {
+    name: "homepage-account-refresh",
+    src: "homepage-account-refresh.sh",
+    system_ext_specific: true,
+    required: [
+        "homepage_account_refresh.rc",
+    ],
+}
+
+prebuilt_etc {
+    name: "homepage_account_refresh.rc",
+    src: "homepage_account_refresh.rc",
+    sub_dir: "init",
+    system_ext_specific: true,
+}

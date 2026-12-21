@@ -1,0 +1,56 @@
+diff --git a/services/core/java/com/android/server/am/ActiveServices.java b/services/core/java/com/android/server/am/ActiveServices.java
+index 32c6f6f031c8..d63b9aa5d46e 100644
+--- a/services/core/java/com/android/server/am/ActiveServices.java
++++ b/services/core/java/com/android/server/am/ActiveServices.java
+@@ -52,6 +52,7 @@ import static android.content.pm.PackageManager.PERMISSION_DENIED;
+ import static android.content.pm.PackageManager.PERMISSION_GRANTED;
+ import static android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST;
+ import static android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE;
++import static android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL;
+ import static android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE;
+ import static android.os.PowerExemptionManager.REASON_ACTIVE_DEVICE_ADMIN;
+ import static android.os.PowerExemptionManager.REASON_ACTIVITY_STARTER;
+@@ -2653,6 +2654,12 @@ public final class ActiveServices {
+                                 false /* isBindService */, true /* forBoundFgs */);
+                     }
+ 
++                    // A VoIP call FGS needs while-in-use microphone access even when it
++                    // was started from the background by an incoming-call push: the call
++                    // UI cannot be visible yet, and without this the microphone is
++                    // silenced and the call is dropped before it can be answered.
++                    allowVoipCallFgsWhileInUseLocked(r, foregroundServiceType);
++
+                     // If the foreground service is not started from TOP process, do not allow it to
+                     // have while-in-use location/camera/microphone access.
+                     if (!r.isFgsAllowedWiu_forCapabilities()) {
+@@ -9030,6 +9037,30 @@ public final class ActiveServices {
+         }
+     }
+ 
++    /**
++     * An ongoing VoIP call is a phoneCall FGS by definition (apps can only declare that
++     * type when they hold FOREGROUND_SERVICE_PHONE_CALL plus MANAGE_OWN_CALLS or the
++     * dialer role). Incoming calls are usually announced by a push and start their call
++     * service before the incoming-call UI is visible, so the normal background-start
++     * check denies while-in-use access and the microphone is silenced. That makes the
++     * caller hear nothing/a distorted signal and WhatsApp-style apps end the call
++     * before it can be answered. Treat a phoneCall FGS as an eligible while-in-use
++     * caller regardless of how the service was started.
++     */
++    private void allowVoipCallFgsWhileInUseLocked(ServiceRecord r,
++            @ServiceInfo.ForegroundServiceType int foregroundServiceType) {
++        if (r == null
++                || (foregroundServiceType & FOREGROUND_SERVICE_TYPE_PHONE_CALL) == 0) {
++            return;
++        }
++        if (r.mAllowWiu_noBinding == REASON_DENIED) {
++            r.mAllowWiu_noBinding = REASON_TEMP_ALLOWED_WHILE_IN_USE;
++        }
++        if (r.mAllowWiu_byBindings == REASON_DENIED) {
++            r.mAllowWiu_byBindings = REASON_TEMP_ALLOWED_WHILE_IN_USE;
++        }
++    }
++
+     private void setFgsRestrictionLocked(String callingPackage,
+             int callingPid, int callingUid, Intent intent, ServiceRecord r,
+             BackgroundStartPrivileges backgroundStartPrivileges, boolean isBindService) {

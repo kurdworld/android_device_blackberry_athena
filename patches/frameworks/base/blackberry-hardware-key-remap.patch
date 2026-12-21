@@ -613,10 +613,24 @@ diff --git a/services/core/java/com/android/server/policy/PhoneWindowManager.jav
      // TODO(b/117479243): handle it in InputPolicy
      // TODO (b/283241997): Add the remaining keyboard shortcut logging after refactoring
      /** {@inheritDoc} */
-@@ -5081,6 +5644,15 @@
+@@ -5081,6 +5644,29 @@
          final boolean isInjected = (policyFlags & WindowManagerPolicy.FLAG_INJECTED) != 0;
          final boolean longPress = (event.getFlags() & KeyEvent.FLAG_LONG_PRESS) != 0;
- 
++        final boolean keyboardKey = !isInjected && event.getDevice() != null
++                && event.getDevice().getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC;
++
++        // Tell the power manager which backlight the key belongs to. The native input stack
++        // reports both navigation buttons and keyboard keys as generic button activity, so the
++        // difference has to come from the event source.
++        if (down && mPowerManagerInternal != null) {
++            if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_HOME
++                    || keyCode == KeyEvent.KEYCODE_APP_SWITCH) {
++                mPowerManagerInternal.notifyKeyPressed(false /* isKeyboardKey */);
++            } else if (keyboardKey && !KeyEvent.isSystemKey(keyCode)) {
++                mPowerManagerInternal.notifyKeyPressed(true /* isKeyboardKey */);
++            }
++        }
++
 +        // BlackBerry KEY2 key gestures are consumed here, before the key gesture detector runs.
 +        if (interceptBlackBerryKey(event, interactive)) {
 +            return 0;
@@ -625,7 +639,7 @@ diff --git a/services/core/java/com/android/server/policy/PhoneWindowManager.jav
 +        if (rewriteBlackBerryMetaState(event, isInjected, interactive)) {
 +            return 0;
 +        }
-+
+ 
          // If screen is off then we treat the case where the keyguard is open but hidden
          // the same as if it were open and in front.
          // This will prevent any keys other than the power button from waking the screen

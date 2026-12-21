@@ -1,0 +1,546 @@
+diff --git a/res/xml/data_saver.xml b/res/xml/data_saver.xml
+index 30c311452fd..20cb56cdee6 100644
+--- a/res/xml/data_saver.xml
++++ b/res/xml/data_saver.xml
+@@ -19,13 +19,19 @@
+     xmlns:settings="http://schemas.android.com/apk/res-auto"
+     android:title="@string/data_saver_title">
+ 
+-    <Preference
+-        android:key="unrestricted_access"
+-        android:title="@string/unrestricted_data_saver"
+-        android:summary="@string/summary_two_lines_placeholder"
+-        android:fragment="com.android.settings.datausage.UnrestrictedDataAccess"
+-        settings:searchable="false"
+-        settings:controller="com.android.settings.applications.specialaccess.DataSaverController" />
++    <ListPreference
++        android:key="data_saver_filter"
++        android:title="@string/data_saver_filter_title"
++        android:entries="@array/data_saver_filter_entries"
++        android:entryValues="@array/data_saver_filter_values"
++        android:defaultValue="all"
++        android:persistent="true"
++        settings:searchable="false" />
++
++    <PreferenceCategory
++        android:key="data_saver_apps"
++        android:title="@string/data_saver_apps_title"
++        settings:controller="com.android.settings.datausage.DataSaverAppListController" />
+ 
+     <com.android.settingslib.widget.FooterPreference
+         android:key="data_saver_footer"
+diff --git a/src/com/android/settings/datausage/DataSaverAppListController.java b/src/com/android/settings/datausage/DataSaverAppListController.java
+new file mode 100644
+--- /dev/null
++++ b/src/com/android/settings/datausage/DataSaverAppListController.java
+@@ -0,0 +1,294 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settings.datausage;
++
++import android.app.Application;
++import android.app.settings.SettingsEnums;
++import android.content.Context;
++
++import androidx.annotation.VisibleForTesting;
++import androidx.preference.ListPreference;
++import androidx.preference.Preference;
++import androidx.preference.PreferenceGroup;
++import androidx.preference.PreferenceScreen;
++
++import com.android.settings.R;
++import com.android.settings.applications.AppStateBaseBridge;
++import com.android.settings.core.BasePreferenceController;
++import com.android.settings.overlay.FeatureFactory;
++import com.android.settingslib.applications.AppUtils;
++import com.android.settingslib.applications.ApplicationsState;
++import com.android.settingslib.applications.ApplicationsState.AppEntry;
++import com.android.settingslib.core.lifecycle.Lifecycle;
++import com.android.settingslib.core.lifecycle.LifecycleObserver;
++import com.android.settingslib.core.lifecycle.events.OnDestroy;
++import com.android.settingslib.core.lifecycle.events.OnStart;
++import com.android.settingslib.core.lifecycle.events.OnStop;
++
++import java.util.ArrayList;
++import java.util.Set;
++import java.util.TreeSet;
++
++/**
++ * Populates the Data Saver screen with one on/off data-access switch per app and filters the
++ * list by the selected On, Off or All mode.
++ */
++public class DataSaverAppListController extends BasePreferenceController implements
++        LifecycleObserver, OnStart, OnStop, OnDestroy, ApplicationsState.Callbacks,
++        AppStateBaseBridge.Callback, Preference.OnPreferenceChangeListener,
++        DataSaverBackend.Listener {
++
++    private static final String TAG = "DataSaverAppList";
++    private static final String FILTER_KEY = "data_saver_filter";
++    private static final String FILTER_ALL = "all";
++    private static final String FILTER_RESTRICTED = "restricted";
++    private static final String FILTER_UNRESTRICTED = "unrestricted";
++
++    private final ApplicationsState mApplicationsState;
++    private final AppStateDataUsageBridge mDataUsageBridge;
++    private final DataSaverBackend mDataSaverBackend;
++    private final ApplicationsState.AppFilter mFilter =
++            ApplicationsState.FILTER_ENABLED_NOT_QUIET;
++    private ApplicationsState.Session mSession;
++    private PreferenceGroup mPreferenceGroup;
++    private ListPreference mFilterPreference;
++    private String mFilterMode = FILTER_ALL;
++    private boolean mExtraLoaded;
++
++    public DataSaverAppListController(Context context, String key) {
++        super(context, key);
++        mApplicationsState = ApplicationsState.getInstance(
++                (Application) context.getApplicationContext());
++        mDataSaverBackend = new DataSaverBackend(context);
++        mDataUsageBridge = new AppStateDataUsageBridge(mApplicationsState, this, mDataSaverBackend);
++        mDataSaverBackend.addListener(this);
++    }
++
++    public void setSession(Lifecycle lifecycle) {
++        mSession = mApplicationsState.newSession(this, lifecycle);
++    }
++
++    @Override
++    public int getAvailabilityStatus() {
++        return mContext.getResources().getBoolean(R.bool.config_show_data_saver)
++                ? AVAILABLE : UNSUPPORTED_ON_DEVICE;
++    }
++
++    @Override
++    public void displayPreference(PreferenceScreen screen) {
++        super.displayPreference(screen);
++        final Preference preference = screen.findPreference(getPreferenceKey());
++        if (preference instanceof PreferenceGroup) {
++            mPreferenceGroup = (PreferenceGroup) preference;
++        }
++
++        mFilterPreference = screen.findPreference(FILTER_KEY);
++        if (mFilterPreference != null) {
++            final CharSequence value = mFilterPreference.getValue();
++            if (value != null) {
++                mFilterMode = value.toString();
++            }
++            mFilterPreference.setOnPreferenceChangeListener(this);
++            updateFilterSummary();
++        }
++    }
++
++    @Override
++    public void onStart() {
++        mDataUsageBridge.resume(true /* forceLoadAllApps */);
++    }
++
++    @Override
++    public void onStop() {
++        mDataUsageBridge.pause();
++    }
++
++    @Override
++    public void onDestroy() {
++        mDataSaverBackend.remListener(this);
++        mDataUsageBridge.release();
++    }
++
++    @Override
++    public void onExtraInfoUpdated() {
++        mExtraLoaded = true;
++        rebuild();
++    }
++
++    @Override
++    public void onRunningStateChanged(boolean running) {
++    }
++
++    @Override
++    public void onPackageListChanged() {
++    }
++
++    @Override
++    public void onRebuildComplete(ArrayList<AppEntry> apps) {
++        if (apps == null || mPreferenceGroup == null) {
++            return;
++        }
++
++        AppUtils.preloadTopIcons(mContext, apps,
++                mContext.getResources().getInteger(R.integer.config_num_visible_app_icons));
++
++        final Set<String> appsKeySet = new TreeSet<>();
++        final int count = apps.size();
++        for (int i = 0; i < count; i++) {
++            final AppEntry entry = apps.get(i);
++            if (!shouldAddPreference(entry) || !matchesFilter(entry)) {
++                continue;
++            }
++            final String prefKey = DataSaverAppPreference.generateKey(entry);
++            appsKeySet.add(prefKey);
++            DataSaverAppPreference preference =
++                    (DataSaverAppPreference) mPreferenceGroup.findPreference(prefKey);
++            if (preference == null) {
++                preference = new DataSaverAppPreference(mContext, entry, mDataSaverBackend);
++                preference.setOnPreferenceChangeListener(this);
++                mPreferenceGroup.addPreference(preference);
++            } else {
++                preference.updateState();
++            }
++            preference.setOrder(i);
++        }
++
++        removeUselessPrefs(appsKeySet);
++    }
++
++    @Override
++    public void onPackageIconChanged() {
++    }
++
++    @Override
++    public void onPackageSizeChanged(String packageName) {
++    }
++
++    @Override
++    public void onAllSizesComputed() {
++    }
++
++    @Override
++    public void onLauncherInfoChanged() {
++    }
++
++    @Override
++    public void onLoadEntriesCompleted() {
++    }
++
++    @Override
++    public boolean onPreferenceChange(Preference preference, Object newValue) {
++        if (preference == mFilterPreference) {
++            mFilterMode = newValue.toString();
++            updateFilterSummary();
++            rebuild();
++            return true;
++        }
++        if (preference instanceof DataSaverAppPreference) {
++            final DataSaverAppPreference appPreference = (DataSaverAppPreference) preference;
++            final boolean allowlisted = (Boolean) newValue;
++            final AppEntry entry = appPreference.getAppEntry();
++            logSpecialPermissionChange(allowlisted, entry.info.packageName);
++            mDataSaverBackend.setIsAllowlisted(entry.info.uid, entry.info.packageName,
++                    allowlisted);
++            appPreference.updateState();
++            pruneFilteredOutPreferences();
++            return true;
++        }
++        return false;
++    }
++
++    @Override
++    public void onDataSaverChanged(boolean isDataSaving) {
++    }
++
++    @Override
++    public void onAllowlistStatusChanged(int uid, boolean isAllowlisted) {
++        if (!FILTER_ALL.equals(mFilterMode)) {
++            pruneFilteredOutPreferences();
++        }
++    }
++
++    @Override
++    public void onDenylistStatusChanged(int uid, boolean isDenylisted) {
++    }
++
++    private void rebuild() {
++        if (!mExtraLoaded || mSession == null) {
++            return;
++        }
++
++        final ArrayList<AppEntry> apps = mSession.rebuild(mFilter,
++                ApplicationsState.ALPHA_COMPARATOR);
++        if (apps != null) {
++            onRebuildComplete(apps);
++        }
++    }
++
++    private void removeUselessPrefs(final Set<String> appsKeySet) {
++        for (int i = mPreferenceGroup.getPreferenceCount() - 1; i >= 0; i--) {
++            final Preference preference = mPreferenceGroup.getPreference(i);
++            if (!appsKeySet.contains(preference.getKey())) {
++                mPreferenceGroup.removePreference(preference);
++            }
++        }
++    }
++
++    private void pruneFilteredOutPreferences() {
++        if (mPreferenceGroup == null || FILTER_ALL.equals(mFilterMode)) {
++            return;
++        }
++        for (int i = mPreferenceGroup.getPreferenceCount() - 1; i >= 0; i--) {
++            final Preference preference = mPreferenceGroup.getPreference(i);
++            if (preference instanceof DataSaverAppPreference
++                    && !matchesFilter(((DataSaverAppPreference) preference).getAppEntry())) {
++                mPreferenceGroup.removePreference(preference);
++            }
++        }
++    }
++
++    private boolean matchesFilter(AppEntry entry) {
++        if (FILTER_ALL.equals(mFilterMode)) {
++            return true;
++        }
++        final boolean allowlisted = mDataSaverBackend.isAllowlisted(entry.info.uid);
++        return FILTER_UNRESTRICTED.equals(mFilterMode) == allowlisted;
++    }
++
++    private void updateFilterSummary() {
++        if (mFilterPreference == null) {
++            return;
++        }
++        final int index = mFilterPreference.findIndexOfValue(mFilterMode);
++        if (index >= 0) {
++            mFilterPreference.setSummary(mFilterPreference.getEntries()[index]);
++        }
++    }
++
++    @VisibleForTesting
++    void logSpecialPermissionChange(boolean allowlisted, String packageName) {
++        final int logCategory = allowlisted ? SettingsEnums.APP_SPECIAL_PERMISSION_UNL_DATA_ALLOW
++                : SettingsEnums.APP_SPECIAL_PERMISSION_UNL_DATA_DENY;
++        FeatureFactory.getFeatureFactory().getMetricsFeatureProvider().action(mContext,
++                logCategory, packageName);
++    }
++
++    @VisibleForTesting
++    static boolean shouldAddPreference(AppEntry app) {
++        return app != null && android.os.UserHandle.isApp(app.info.uid);
++    }
++}
+diff --git a/src/com/android/settings/datausage/DataSaverAppPreference.java b/src/com/android/settings/datausage/DataSaverAppPreference.java
+new file mode 100644
+--- /dev/null
++++ b/src/com/android/settings/datausage/DataSaverAppPreference.java
+@@ -0,0 +1,123 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settings.datausage;
++
++import static com.android.settingslib.RestrictedLockUtilsInternal.checkIfMeteredDataUsageUserControlDisabled;
++
++import android.content.Context;
++import android.graphics.drawable.Drawable;
++import android.os.UserHandle;
++
++import androidx.preference.PreferenceViewHolder;
++import androidx.preference.SwitchPreferenceCompat;
++
++import com.android.settingslib.applications.AppUtils;
++import com.android.settingslib.applications.ApplicationsState.AppEntry;
++import com.android.settingslib.utils.ThreadUtils;
++
++/**
++ * A switch preference that allows or restricts background mobile data for a single app while
++ * Data Saver is on. The switch is on when the app is on the Data Saver allowlist.
++ */
++public class DataSaverAppPreference extends SwitchPreferenceCompat
++        implements DataSaverBackend.Listener {
++
++    private final AppEntry mEntry;
++    private final DataSaverBackend mDataSaverBackend;
++    private Drawable mCacheIcon;
++
++    public DataSaverAppPreference(Context context, AppEntry entry, DataSaverBackend backend) {
++        super(context);
++        mEntry = entry;
++        mDataSaverBackend = backend;
++        mEntry.ensureLabel(context);
++        setKey(generateKey(entry));
++        setPersistent(false);
++        mCacheIcon = AppUtils.getIconFromCache(entry);
++        if (mCacheIcon != null) {
++            setIcon(mCacheIcon);
++        }
++        updateState();
++    }
++
++    static String generateKey(final AppEntry entry) {
++        return "data_saver_app|" + entry.info.packageName + "|" + entry.info.uid;
++    }
++
++    @Override
++    public void onAttached() {
++        super.onAttached();
++        mDataSaverBackend.addListener(this);
++    }
++
++    @Override
++    public void onDetached() {
++        mDataSaverBackend.remListener(this);
++        super.onDetached();
++    }
++
++    @Override
++    public void onBindViewHolder(PreferenceViewHolder holder) {
++        if (mCacheIcon == null) {
++            ThreadUtils.postOnBackgroundThread(() -> {
++                final Drawable icon = AppUtils.getIcon(getContext(), mEntry);
++                ThreadUtils.postOnMainThread(() -> {
++                    setIcon(icon);
++                    mCacheIcon = icon;
++                });
++            });
++        }
++        super.onBindViewHolder(holder);
++    }
++
++    @Override
++    public void onDataSaverChanged(boolean isDataSaving) {
++    }
++
++    @Override
++    public void onAllowlistStatusChanged(int uid, boolean isAllowlisted) {
++        if (mEntry.info.uid == uid) {
++            updateState();
++        }
++    }
++
++    @Override
++    public void onDenylistStatusChanged(int uid, boolean isDenylisted) {
++        if (mEntry.info.uid == uid) {
++            updateState();
++        }
++    }
++
++    public AppEntry getAppEntry() {
++        return mEntry;
++    }
++
++    public void updateState() {
++        setTitle(mEntry.label);
++        final boolean allowlisted = mDataSaverBackend.isAllowlisted(mEntry.info.uid);
++        setChecked(allowlisted);
++
++        final boolean disabledByAdmin = checkIfMeteredDataUsageUserControlDisabled(
++                getContext(), mEntry.info.packageName,
++                UserHandle.getUserId(mEntry.info.uid)) != null;
++        final AppStateDataUsageBridge.DataUsageState state =
++                (AppStateDataUsageBridge.DataUsageState) mEntry.extraInfo;
++        final boolean denylisted = state != null && state.isDataSaverDenylisted;
++        setEnabled(!disabledByAdmin && !denylisted);
++        notifyChanged();
++    }
++}
+diff --git a/src/com/android/settings/datausage/DataSaverPreference.java b/src/com/android/settings/datausage/DataSaverPreference.java
+index 0c3c1aac890..305d061be88 100644
+--- a/src/com/android/settings/datausage/DataSaverPreference.java
++++ b/src/com/android/settings/datausage/DataSaverPreference.java
+@@ -17,39 +17,29 @@ package com.android.settings.datausage;
+ import android.content.Context;
+ import android.util.AttributeSet;
+ 
+-import androidx.annotation.Nullable;
+ import androidx.preference.Preference;
+ 
+ import com.android.settings.R;
+-import com.android.settings.flags.Flags;
+ 
+ public class DataSaverPreference extends Preference implements DataSaverBackend.Listener {
+ 
+-    private final @Nullable DataSaverBackend mDataSaverBackend;
++    private final DataSaverBackend mDataSaverBackend;
+ 
+     public DataSaverPreference(Context context, AttributeSet attrs) {
+         super(context, attrs);
+-        mDataSaverBackend = isCatalystEnabled() ? null : new DataSaverBackend(context);
+-    }
+-
+-    private boolean isCatalystEnabled() {
+-        return Flags.catalyst() && Flags.catalystRestrictBackgroundParentEntry();
++        mDataSaverBackend = new DataSaverBackend(context);
+     }
+ 
+     @Override
+     public void onAttached() {
+         super.onAttached();
+-        if (mDataSaverBackend != null) {
+-            mDataSaverBackend.addListener(this);
+-        }
++        mDataSaverBackend.addListener(this);
+     }
+ 
+     @Override
+     public void onDetached() {
+         super.onDetached();
+-        if (mDataSaverBackend != null) {
+-            mDataSaverBackend.remListener(this);
+-        }
++        mDataSaverBackend.remListener(this);
+     }
+ 
+     @Override
+diff --git a/src/com/android/settings/datausage/DataSaverSummary.kt b/src/com/android/settings/datausage/DataSaverSummary.kt
+index 60de8a72539..0350b1dede1 100644
+--- a/src/com/android/settings/datausage/DataSaverSummary.kt
++++ b/src/com/android/settings/datausage/DataSaverSummary.kt
+@@ -38,6 +38,8 @@ class DataSaverSummary : DashboardFragment() {
+     override fun onCreate(bundle: Bundle?) {
+         super.onCreate(bundle)
+ 
++        use(DataSaverAppListController::class.java)?.setSession(settingsLifecycle)
++
+         if (!requireContext().isDataSaverVisible()) {
+             finishFragment()
+             return
+diff --git a/src/com/android/settings/datausage/UnrestrictedDataAccess.java b/src/com/android/settings/datausage/UnrestrictedDataAccess.java
+index 063c5aa341b..731ba98a36e 100644
+--- a/src/com/android/settings/datausage/UnrestrictedDataAccess.java
++++ b/src/com/android/settings/datausage/UnrestrictedDataAccess.java
+@@ -23,13 +23,10 @@ import android.view.MenuItem;
+ 
+ import com.android.settings.R;
+ import com.android.settings.dashboard.DashboardFragment;
+-import com.android.settings.search.BaseSearchIndexProvider;
+ import com.android.settingslib.applications.AppIconCacheManager;
+ import com.android.settingslib.applications.ApplicationsState;
+-import com.android.settingslib.search.SearchIndexable;
+ 
+ // LINT.IfChange
+-@SearchIndexable
+ public class UnrestrictedDataAccess extends DashboardFragment {
+ 
+     private static final String TAG = "UnrestrictedDataAccess";
+@@ -107,8 +104,5 @@ public class UnrestrictedDataAccess extends DashboardFragment {
+         super.onDestroyView();
+         AppIconCacheManager.getInstance().release();
+     }
+-
+-    public static final BaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
+-            new BaseSearchIndexProvider(R.xml.unrestricted_data_access_settings);
+ }
+ // LINT.ThenChange(UnrestrictedDataAccessApiScreen.kt)

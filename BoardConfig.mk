@@ -37,7 +37,11 @@ BOARD_USES_ALSA_AUDIO := true
 TARGET_BOOTLOADER_BOARD_NAME := sdm660
 
 # Display
-TARGET_SCREEN_DENSITY := 420
+# 380 dpi is the display size used on the phone. It is the build-time default,
+# so SetupWizard, fingerprint enrollment and every other first-run flow start
+# at the same density, matching the 1.0 font scale pinned by the athena
+# SettingsProvider overlay.
+TARGET_SCREEN_DENSITY := 380
 
 # Kernel
 TARGET_KERNEL_CONFIG := athena-perf_defconfig

@@ -51,7 +51,7 @@ Fixes that live outside this tree are kept as patch files under
 - Unused console shell and the leftover `loggy` logger no longer run during boot.
 
 ### Display
-- Stock font and density defaults instead of the 1.15 scale and 380 dpi.
+- Font scale 1.0 and a 380 dpi display default, matching the phone's display size; SetupWizard and biometric enrollment inherit both.
 - The virtual navigation bar no longer flashes during boot.
 - Moving a video on screen no longer stalls playback for about 2 s.
 - Background blur is available behind Quick Settings, the notification shade and recents; it can be turned off in Settings > Accessibility > Color and motion.

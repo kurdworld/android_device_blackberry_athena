@@ -1,0 +1,14 @@
+diff --git a/res/xml/touchpad_settings.xml b/res/xml/touchpad_settings.xml
+index 75ba38dee8b..682ece43492 100644
+--- a/res/xml/touchpad_settings.xml
++++ b/res/xml/touchpad_settings.xml
+@@ -103,4 +103,9 @@
+         android:title="@string/trackpad_gestures_disabled_footer_text"
+         settings:searchable="false"
+         settings:controller="com.android.settings.inputmethod.TouchpadGesturesDisabledFooterPreferenceController"/>
++
++    <com.android.settingslib.widget.FooterPreference
++        android:key="trackpad_one_finger_gestures_footer"
++        android:title="@string/trackpad_one_finger_gestures_footer_text"
++        settings:searchable="false"/>
+ </PreferenceScreen>

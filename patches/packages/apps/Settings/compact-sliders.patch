@@ -1,0 +1,142 @@
+diff --git a/res/layout/icon_discrete_slider.xml b/res/layout/icon_discrete_slider.xml
+index 094aa966cdb..f62f8e499e0 100644
+--- a/res/layout/icon_discrete_slider.xml
++++ b/res/layout/icon_discrete_slider.xml
+@@ -38,7 +38,7 @@
+             android:background="?android:attr/selectableItemBackgroundBorderless"
+             android:adjustViewBounds="true"
+             android:focusable="false"
+-            android:tint="@color/materialColorOnSurface"
++            android:tint="?android:attr/colorAccent"
+             android:tintMode="src_in" />
+     </FrameLayout>
+ 
+@@ -68,7 +68,7 @@
+             android:background="?android:attr/selectableItemBackgroundBorderless"
+             android:adjustViewBounds="true"
+             android:focusable="false"
+-            android:tint="@color/materialColorOnSurface"
++            android:tint="?android:attr/colorAccent"
+             android:tintMode="src_in" />
+     </FrameLayout>
+ </LinearLayout>
+diff --git a/res/layout/preference_balance_slider.xml b/res/layout/preference_balance_slider.xml
+index d6199a4f8b1..b45542ee1c5 100644
+--- a/res/layout/preference_balance_slider.xml
++++ b/res/layout/preference_balance_slider.xml
+@@ -31,7 +31,7 @@
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+         android:orientation="vertical"
+-        android:paddingTop="16dp">
++        android:paddingTop="@dimen/settingslib_expressive_space_extrasmall2">
+ 
+         <LinearLayout
+             android:layout_width="match_parent"
+@@ -76,7 +76,7 @@
+                 android:layout_height="wrap_content"
+                 android:layout_gravity="center_vertical"
+                 android:orientation="horizontal"
+-                android:paddingBottom="@dimen/settingslib_expressive_space_small1">
++                android:paddingBottom="@dimen/settingslib_expressive_space_extrasmall2">
+                 <TextView
+                     android:id="@+id/left_text"
+                     android:text="@string/accessibility_toggle_primary_balance_left_label"
+diff --git a/res/layout/preference_labeled_slider.xml b/res/layout/preference_labeled_slider.xml
+index c41b5217489..7f4564d6d38 100644
+--- a/res/layout/preference_labeled_slider.xml
++++ b/res/layout/preference_labeled_slider.xml
+@@ -23,8 +23,8 @@
+     android:orientation="vertical"
+     android:paddingStart="?android:attr/listPreferredItemPaddingStart"
+     android:paddingEnd="?android:attr/listPreferredItemPaddingEnd"
+-    android:paddingTop="16dp"
+-    android:paddingBottom="8dp">
++    android:paddingTop="@dimen/settingslib_expressive_space_extrasmall2"
++    android:paddingBottom="@dimen/settingslib_expressive_space_extrasmall2">
+ 
+     <TextView
+         android:id="@android:id/title"
+diff --git a/res/layout/preference_volume_seekbar.xml b/res/layout/preference_volume_seekbar.xml
+index bc4befbe2d1..954f6e7deb3 100644
+--- a/res/layout/preference_volume_seekbar.xml
++++ b/res/layout/preference_volume_seekbar.xml
+@@ -16,6 +16,7 @@
+ 
+ <LinearLayout
+     xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+     android:minHeight="?android:attr/listPreferredItemHeightSmall"
+@@ -25,13 +26,33 @@
+     android:clickable="false"
+     android:orientation="horizontal">
+ 
+-    <include layout="@layout/settingslib_icon_frame"/>
++    <LinearLayout
++        android:id="@+id/icon_frame"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:minWidth="48dp"
++        android:gravity="start|center_vertical"
++        android:orientation="horizontal"
++        android:paddingEnd="8dp"
++        android:paddingTop="4dp"
++        android:paddingBottom="4dp">
++
++        <androidx.preference.internal.PreferenceImageView
++            android:id="@android:id/icon"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:tint="?android:attr/colorAccent"
++            android:tintMode="src_in"
++            app:maxWidth="48dp"
++            app:maxHeight="48dp"/>
++
++    </LinearLayout>
+ 
+     <LinearLayout
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+         android:orientation="vertical"
+-        android:paddingTop="16dp">
++        android:paddingTop="@dimen/settingslib_expressive_space_extrasmall2">
+ 
+         <LinearLayout
+             android:layout_width="match_parent"
+diff --git a/res/layout/preference_volume_slider.xml b/res/layout/preference_volume_slider.xml
+index 61bcab5a5e2..e3564dc98d8 100644
+--- a/res/layout/preference_volume_slider.xml
++++ b/res/layout/preference_volume_slider.xml
+@@ -32,7 +32,7 @@
+         android:layout_width="0dp"
+         android:layout_height="wrap_content"
+         android:layout_weight="1"
+-        android:paddingVertical="@dimen/settingslib_expressive_space_small1">
++        android:paddingVertical="@dimen/settingslib_expressive_space_extrasmall2">
+ 
+         <!-- Title -->
+         <TextView
+@@ -89,7 +89,6 @@
+         android:id="@+id/icon_frame"
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+-        android:layout_marginTop="@dimen/settingslib_expressive_space_extrasmall5"
+         android:minWidth="48dp"
+         android:minHeight="48dp"
+         android:gravity="center"
+
+diff --git a/res/layout/text_cursor_blink_rate_slider_preference.xml b/res/layout/text_cursor_blink_rate_slider_preference.xml
+index 863e7840d60..98059075b55 100644
+--- a/res/layout/text_cursor_blink_rate_slider_preference.xml
++++ b/res/layout/text_cursor_blink_rate_slider_preference.xml
+@@ -34,7 +34,7 @@
+         android:layout_width="0dp"
+         android:layout_height="wrap_content"
+         android:layout_weight="1"
+-        android:paddingVertical="@dimen/settingslib_expressive_space_small1">
++        android:paddingVertical="@dimen/settingslib_expressive_space_extrasmall2">
+ 
+         <TextView
+             android:id="@android:id/title"

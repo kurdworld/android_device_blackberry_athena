@@ -1,0 +1,68 @@
+diff -ruN a/res/values/strings.xml b/res/values/strings.xml
+--- a/res/values/strings.xml	2026-12-12 03:37:21.104169359 +0000
++++ b/res/values/strings.xml	2026-12-12 03:37:21.148169270 +0000
+@@ -3427,8 +3427,8 @@
+     <string name="screensaver_settings_when_to_dream">When to show</string>
+     <!-- Dream settings screen, action label, what to show in low light [CHAR LIMIT=NONE] -->
+     <string name="screensaver_settings_low_light_mode">Low light mode</string>
+-    <!-- [CHAR LIMIT=40] Display settings screen, setting option name to change whether the device wakes up when a lift gesture is detected. -->
+-    <string name="lift_to_wake_title">Lift to wake</string>
++    <!-- [CHAR LIMIT=40] Display settings screen, setting option name to change whether the device wakes up when a raise gesture is detected. -->
++    <string name="lift_to_wake_title">Raise to wake</string>
+     <!-- Title of toggle preference in screensaver "when to start" screen to restrict to starting only when charging wirelessly [CHAR LIMIT=NONE] -->
+     <string name="screensaver_restrict_to_wireless_charging_title">Restrict to wireless charging</string>
+ 
+diff -ruN a/res/values-en-rGB/strings.xml b/res/values-en-rGB/strings.xml
+--- a/res/values-en-rGB/strings.xml	2026-12-12 03:37:21.112169343 +0000
++++ b/res/values-en-rGB/strings.xml	2026-12-12 03:37:21.148169270 +0000
+@@ -1452,7 +1452,7 @@
+     <string name="screensaver_settings_summary_off" msgid="8720357504939106923">"Off"</string>
+     <string name="screensaver_settings_when_to_dream" msgid="7756170756065029160">"When to show"</string>
+     <string name="screensaver_settings_low_light_mode" msgid="271972828076673743">"Low-light mode"</string>
+-    <string name="lift_to_wake_title" msgid="8994218158737714046">"Lift to wake"</string>
++    <string name="lift_to_wake_title" msgid="8994218158737714046">"Raise to wake"</string>
+     <string name="screensaver_restrict_to_wireless_charging_title" msgid="8016059995446029358">"Restrict to wireless charging"</string>
+     <string name="blur_switch" msgid="1391073945502754948">"Reduce blur effects"</string>
+     <string name="blur_switch_summary" msgid="5025895302219948597">"Make backgrounds and panels easier to see"</string>
+diff -ruN a/res/xml/display_settings.xml b/res/xml/display_settings.xml
+--- a/res/xml/display_settings.xml	2026-12-12 03:37:21.100169368 +0000
++++ b/res/xml/display_settings.xml	2026-12-12 03:37:21.116169335 +0000
+@@ -238,7 +238,8 @@
+ 
+         <SwitchPreferenceCompat
+             android:key="lift_to_wake"
+-            android:title="@string/lift_to_wake_title"/>
++            android:title="@string/lift_to_wake_title"
++            android:summary="@string/lift_to_wake_summary"/>
+ 
+         <SwitchPreferenceCompat
+             android:key="tap_to_wake"
+diff -ruN a/src/com/android/settings/display/LiftToWakePreferenceController.java b/src/com/android/settings/display/LiftToWakePreferenceController.java
+--- a/src/com/android/settings/display/LiftToWakePreferenceController.java	2026-12-12 03:37:21.096169376 +0000
++++ b/src/com/android/settings/display/LiftToWakePreferenceController.java	2026-12-12 03:37:21.116169335 +0000
+@@ -38,7 +38,24 @@
+     @Override
+     public boolean isAvailable() {
+         SensorManager sensors = (SensorManager) mContext.getSystemService(Context.SENSOR_SERVICE);
+-        return sensors != null && sensors.getDefaultSensor(Sensor.TYPE_WAKE_GESTURE) != null;
++        if (sensors == null) {
++            return false;
++        }
++        if (sensors.getDefaultSensor(Sensor.TYPE_WAKE_GESTURE) != null) {
++            return true;
++        }
++        // Devices without a dedicated wake gesture sensor can use the wake-up
++        // accelerometer for the same raise-to-wake gesture.
++        return hasWakeUpSensor(sensors, Sensor.TYPE_ACCELEROMETER);
++    }
++
++    private static boolean hasWakeUpSensor(SensorManager sensors, int type) {
++        for (Sensor sensor : sensors.getSensorList(type)) {
++            if (sensor.isWakeUpSensor()) {
++                return true;
++            }
++        }
++        return false;
+     }
+ 
+     @Override

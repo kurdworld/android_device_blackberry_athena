@@ -1,0 +1,770 @@
+--- a/services/core/java/com/android/server/policy/PhoneWindowManager.java
++++ b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+@@ -602,6 +602,10 @@
+ 
+     boolean mWakeGestureEnabledSetting;
+     MyWakeGestureListener mWakeGestureListener;
++    // Raise-to-wake bookkeeping for turning the screen back off when the phone is put down.
++    long mLastRaiseWakeTime;
++    boolean mPutDownCancelled;
++    private static final long PUT_DOWN_WINDOW_MS = 30_000;
+ 
+     int mLidKeyboardAccessibility;
+     int mLidNavigationAccessibility;
+@@ -1140,11 +1144,35 @@
+         public void onWakeUp() {
+             synchronized (mLock) {
+                 if (shouldEnableWakeGestureLp()) {
++                    mLastRaiseWakeTime = SystemClock.uptimeMillis();
++                    mPutDownCancelled = false;
+                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY, "Wake Up");
+                     mWindowWakeUpPolicy.wakeUpFromWakeGesture();
++                    // A gesture wake is not otherwise counted as user activity, so reset
++                    // the screen-off timer. Without this the screen can sleep again almost
++                    // immediately because a timeout from before the wake is still pending.
++                    mPowerManager.userActivity(SystemClock.uptimeMillis(),
++                            PowerManager.USER_ACTIVITY_EVENT_OTHER, 0);
+                 }
+             }
+         }
++
++        @Override
++        public void onPutDown() {
++            final boolean allowed;
++            synchronized (mLock) {
++                allowed = mWakeGestureEnabledSetting && !mPutDownCancelled
++                        && mDefaultDisplayPolicy.isAwake()
++                        && mKeyguardDelegate != null && mKeyguardDelegate.isShowing()
++                        && mLastRaiseWakeTime != 0
++                        && SystemClock.uptimeMillis() - mLastRaiseWakeTime
++                                <= PUT_DOWN_WINDOW_MS;
++            }
++            if (allowed && !isDozeMode()) {
++                mPowerManager.goToSleep(SystemClock.uptimeMillis(),
++                        PowerManager.GO_TO_SLEEP_REASON_TIMEOUT, 0);
++            }
++        }
+     }
+ 
+     private record SwitchKeyboardLayoutMessageObject(int displayId, IBinder focusedToken,
+@@ -1168,6 +1191,11 @@
+         @Override
+         public void onShowingChanged() {
+             mWindowManagerFuncs.onKeyguardShowingAndNotOccludedChanged();
++            mHandler.post(() -> {
++                synchronized (mLock) {
++                    updateWakeGestureListenerLp();
++                }
++            });
+         }
+ 
+         @Override
+@@ -3763,6 +3791,11 @@
+         } else {
+             mWakeGestureListener.cancelWakeUpTrigger();
+         }
++        if (shouldEnablePutDownMonitorLp()) {
++            mWakeGestureListener.requestPutDownMonitor();
++        } else {
++            mWakeGestureListener.cancelPutDownMonitor();
++        }
+     }
+ 
+     private boolean shouldEnableWakeGestureLp() {
+@@ -3772,6 +3805,16 @@
+                 && mWakeGestureListener.isSupported();
+     }
+ 
++    private boolean shouldEnablePutDownMonitorLp() {
++        if (!mWakeGestureEnabledSetting || !mDefaultDisplayPolicy.isAwake()
++                || mPutDownCancelled || mKeyguardDelegate == null
++                || !mKeyguardDelegate.isShowing() || !mWakeGestureListener.isSupported()) {
++            return false;
++        }
++        return mLastRaiseWakeTime != 0
++                && SystemClock.uptimeMillis() - mLastRaiseWakeTime <= PUT_DOWN_WINDOW_MS;
++    }
++
+     /** {@inheritDoc} */
+     @Override
+     public int checkAddPermission(int type, boolean isRoundedCornerOverlay, String packageName,
+@@ -6887,6 +6930,8 @@
+         // We must get this work done here because the power manager will drop
+         // the wake lock and let the system suspend once this function returns.
+         synchronized (mLock) {
++            mLastRaiseWakeTime = 0;
++            mPutDownCancelled = false;
+             updateWakeGestureListenerLp();
+             updateLockScreenTimeout();
+         }
+@@ -7534,6 +7579,14 @@
+     public void userActivity(int displayGroupId, int event) {
+         if (displayGroupId == DEFAULT_DISPLAY && event == PowerManager.USER_ACTIVITY_EVENT_TOUCH) {
+             mDefaultDisplayPolicy.onUserActivityEventTouch();
++            synchronized (mLock) {
++                if (mLastRaiseWakeTime != 0) {
++                    mPutDownCancelled = true;
++                }
++            }
++            if (mWakeGestureListener != null) {
++                mWakeGestureListener.cancelPutDownMonitor();
++            }
+         }
+         synchronized (mScreenLockTimeout) {
+             if (mLockScreenTimerActive) {
+@@ -7951,6 +8004,8 @@
+                 pw.println(WindowManagerFuncs.cameraLensStateToString(mCameraLensCoverState));
+         pw.print(prefix); pw.print("mWakeGestureEnabledSetting=");
+                 pw.println(mWakeGestureEnabledSetting);
++        pw.print(prefix); pw.print("mLastRaiseWakeTime="); pw.print(mLastRaiseWakeTime);
++                pw.print(" mPutDownCancelled="); pw.println(mPutDownCancelled);
+ 
+         pw.print(prefix);
+                 pw.print("mUiMode=");
+--- a/services/core/java/com/android/server/policy/WakeGestureListener.java
++++ b/services/core/java/com/android/server/policy/WakeGestureListener.java
+@@ -16,60 +16,556 @@
+ 
+ package com.android.server.policy;
+ 
+-import android.os.Handler;
+ import android.content.Context;
+ import android.hardware.Sensor;
++import android.hardware.SensorEvent;
++import android.hardware.SensorEventListener;
+ import android.hardware.SensorManager;
+ import android.hardware.TriggerEvent;
+ import android.hardware.TriggerEventListener;
++import android.os.Handler;
++import android.os.SystemClock;
++import android.util.Slog;
+ 
+ import java.io.PrintWriter;
+ 
+ /**
+  * Watches for wake gesture sensor events then invokes the listener.
++ *
++ * Devices without a dedicated wake gesture sensor can use the wake-up accelerometer to
++ * recognise the "raise the phone and tilt it towards you" gesture. The accelerometer stays
++ * registered at a low rate while the screen is off. A raise is recognised from the motion
++ * itself: the gravity vector changes by a clear angle while the phone also accelerates
++ * upward, and the phone then settles in a viewing pose rather than flat on a surface. The
++ * reference orientation follows the phone slowly, so no particular resting orientation is
++ * required and the gesture works from a table, a stand, a pocket or a hand.
++ *
++ * The accelerometer alone is enough: a deliberate lift produces both rotation and translation,
++ * and requiring the gyroscope to confirm the same rotation made the gesture fail on hardware
++ * whose wake-up gyroscope does not report usable rotation values.
+  */
+ public abstract class WakeGestureListener {
+     private static final String TAG = "WakeGestureListener";
++    private static final boolean DEBUG = false;
++
++    // Idle accelerometer: 20 Hz keeps the wake latency low while the screen is off.
++    private static final int IDLE_RATE_US = 50_000;
++    private static final float IDLE_GRAVITY_FILTER = 0.8f;
++    private static final float GRAVITY_EARTH = 9.80665f;
++
++    // The reference orientation follows the phone slowly. A deliberate raise outpaces it,
++    // while slower handling and changes of grip are absorbed without looking like a raise.
++    private static final float REFERENCE_TIME_CONSTANT_S = 2.0f;
++
++    // Raise detection. The gesture has to end with the phone genuinely rotated into a
++    // viewing pose, not merely translated. Linear acceleration bends the measured gravity
++    // vector, so the tilt is only trusted while the phone is nearly still; carrying the
++    // phone towards or away from the face while staying upright therefore never looks like
++    // a raise. Requiring the top of the phone to stay up also rejects turning it on its
++    // side. The detector uses the total gravity angle rather than the pitch of one axis
++    // because the KEY2's wake-up accelerometer can be mounted at a different rotation from
++    // the primary sensor.
++    private static final float RAISE_START_RATE_RAD_S = (float) Math.toRadians(25);
++    private static final float RAISE_START_LINEAR = 0.45f; // m/s^2 above gravity
++    private static final float RAISE_CONFIRM_TILT_RAD = (float) Math.toRadians(25);
++    private static final float RAISE_CANCEL_TILT_RAD = (float) Math.toRadians(12);
++    private static final float RAISE_QUIET_RATE_RAD_S = (float) Math.toRadians(20);
++    private static final float RAISE_QUIET_LINEAR = 0.60f;
++
++    // A viewing pose is upright in portrait, not flat on a surface and not lying on its
++    // side. Gravity uses the standard device axes: +Y points to the top of the screen and
++    // +Z points out of the screen.
++    private static final float RAISE_POSE_MIN_FLAT_RAD = (float) Math.toRadians(20);
++    private static final float RAISE_POSE_MAX_SIDE_FRACTION = 0.60f;
++    private static final float RAISE_POSE_MIN_UP_FRACTION = 0.30f;
++
++    // A raise ends more upright than it started. Lowering the phone onto a table also
++    // passes through upright-looking poses, but it always ends flatter, so this is what
++    // separates lifting the phone to look at it from putting it down.
++    private static final float RAISE_MIN_FLAT_GAIN_RAD = (float) Math.toRadians(15);
++
++    // Confirmation windows.
++    private static final long CANCEL_GRACE_MS = 250;
++    private static final long STABLE_MS = 250;
++    private static final long TRACKING_MS = 1000;
++    private static final long COOLDOWN_MS = 700;
++
++    // Ignore motion for a moment after arming so that a phone that is still being put down
++    // or is already in the hand cannot immediately re-wake after the screen turns off.
++    private static final long ARM_DELAY_MS = 600;
++
++    // Put-down detection. After a raise-to-wake the screen is on and the keyguard is
++    // showing. Tilting the top of the phone away from the user and back towards the flat
++    // position turns the screen off as the phone is being put down.
++    private static final int PUT_DOWN_RATE_US = 50_000;
++    private static final float PUT_DOWN_FILTER = 0.5f;
++    private static final float PUT_DOWN_FLAT_ANGLE = (float) Math.toRadians(8);
++    private static final float PUT_DOWN_TILT_ANGLE = (float) Math.toRadians(10);
++    private static final float PUT_DOWN_DROP_ANGLE = (float) Math.toRadians(10);
++    private static final long PUT_DOWN_CONFIRM_MS = 150;
++    // Do not treat the remains of the raise itself as a put-down.
++    private static final long PUT_DOWN_ARM_DELAY_MS = 1200;
+ 
+     private final SensorManager mSensorManager;
+     private final Handler mHandler;
+ 
+     private final Object mLock = new Object();
+ 
++    // Hardware wake gesture sensor.
+     private boolean mTriggerRequested;
+     private Sensor mSensor;
+ 
++    // Software raise-to-wake detector.
++    private final Sensor mAccelSensor;
++    private final boolean mSoftwareSupported;
++
++    private boolean mSoftwareRequested;
++    private boolean mIdleRegistered;
++    private boolean mTracking;
++    private long mArmUntil;
++
++    private float[] mIdleGravity;
++    private float[] mIdleReferenceGravity;
++    private float[] mIdleLastGravity;
++    private long mIdleLastTimestamp;
++    private float mIdleLinear;
++    private float mIdleRateRadS;
++
++    // Put-down monitor.
++    private boolean mPutDownRequested;
++    private boolean mPutDownRegistered;
++    private boolean mPutDownSawTilted;
++    private float[] mPutDownGravity;
++    private float mPutDownMaxAngle;
++    private long mPutDownStart;
++    private long mPutDownDropStart;
++    private String mLastPutDown = "none";
++
++    private long mTrackingStart;
++    private long mCooldownUntil;
++    private long mStableSince;
++    private float mMaxTiltRad;
++    private float mMaxLinear;
++    private float mLastTilt;
++    private float mStartFlatAngle;
++    private String mLastResult = "none";
++    private static final int HISTORY_SIZE = 6;
++    private final String[] mHistory = new String[HISTORY_SIZE];
++    private int mHistoryIndex;
++
+     public WakeGestureListener(Context context, Handler handler) {
+-        mSensorManager = (SensorManager)context.getSystemService(Context.SENSOR_SERVICE);
++        mSensorManager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
+         mHandler = handler;
+ 
++        if (mSensorManager == null) {
++            mSensor = null;
++            mAccelSensor = null;
++            mSoftwareSupported = false;
++            return;
++        }
++
+         mSensor = mSensorManager.getDefaultSensor(Sensor.TYPE_WAKE_GESTURE);
++        mAccelSensor = findWakeUpSensor(Sensor.TYPE_ACCELEROMETER);
++        mSoftwareSupported = mSensor == null && mAccelSensor != null;
++    }
++
++    private Sensor findWakeUpSensor(int type) {
++        for (Sensor sensor : mSensorManager.getSensorList(type)) {
++            if (sensor.isWakeUpSensor()) {
++                return sensor;
++            }
++        }
++        return null;
+     }
+ 
+     public abstract void onWakeUp();
+ 
++    /** Called when the phone is placed flat and still after a raise-to-wake. */
++    public void onPutDown() {
++    }
++
+     public boolean isSupported() {
+         synchronized (mLock) {
+-            return mSensor != null;
++            return mSensor != null || mSoftwareSupported;
+         }
+     }
+ 
+     public void requestWakeUpTrigger() {
+         synchronized (mLock) {
+-            if (mSensor != null && !mTriggerRequested) {
++            if (mTriggerRequested) {
++                return;
++            }
++            if (mSensor != null) {
+                 mTriggerRequested = true;
+                 mSensorManager.requestTriggerSensor(mListener, mSensor);
++                return;
++            }
++            if (!mSoftwareSupported) {
++                return;
+             }
++            mTriggerRequested = true;
++            mSoftwareRequested = true;
++            mCooldownUntil = 0;
++            startIdleListeningLocked();
+         }
+     }
+ 
+     public void cancelWakeUpTrigger() {
+         synchronized (mLock) {
+-            if (mSensor != null && mTriggerRequested) {
+-                mTriggerRequested = false;
+-                mSensorManager.cancelTriggerSensor(mListener, mSensor);
++            if (mSensor != null) {
++                if (mTriggerRequested) {
++                    mTriggerRequested = false;
++                    mSensorManager.cancelTriggerSensor(mListener, mSensor);
++                }
++                return;
++            }
++            if (!mTriggerRequested && !mSoftwareRequested) {
++                return;
++            }
++            mTriggerRequested = false;
++            mSoftwareRequested = false;
++            stopEverythingLocked();
++        }
++    }
++
++    /**
++     * Starts watching for the phone being put back down after a raise-to-wake. This is
++     * only used while the screen is on and the keyguard is showing, so it does not run
++     * while the phone is being used.
++     */
++    public void requestPutDownMonitor() {
++        synchronized (mLock) {
++            if (mPutDownRequested || !mSoftwareSupported) {
++                return;
++            }
++            mPutDownRequested = true;
++            mPutDownSawTilted = false;
++            mPutDownGravity = null;
++            mPutDownMaxAngle = 0;
++            mPutDownStart = SystemClock.uptimeMillis();
++            mPutDownDropStart = 0;
++            mPutDownRegistered = mSensorManager.registerListener(mPutDownListener, mAccelSensor,
++                    PUT_DOWN_RATE_US, 0, mHandler);
++            if (DEBUG) {
++                Slog.d(TAG, "startPutDown accel=" + mPutDownRegistered);
++            }
++        }
++    }
++
++    public void cancelPutDownMonitor() {
++        synchronized (mLock) {
++            stopPutDownLocked();
++        }
++    }
++
++    private void stopPutDownLocked() {
++        mPutDownRequested = false;
++        if (mPutDownRegistered) {
++            mSensorManager.unregisterListener(mPutDownListener, mAccelSensor);
++            mPutDownRegistered = false;
++        }
++        mPutDownGravity = null;
++        mPutDownMaxAngle = 0;
++        mPutDownStart = 0;
++        mPutDownDropStart = 0;
++        mPutDownSawTilted = false;
++    }
++
++    private void startIdleListeningLocked() {
++        mTracking = false;
++        if (mIdleRegistered) {
++            return;
++        }
++        mIdleGravity = null;
++        mIdleReferenceGravity = null;
++        mIdleLastGravity = null;
++        mIdleLastTimestamp = 0;
++        mIdleLinear = 0;
++        mIdleRateRadS = 0;
++        mLastTilt = 0;
++        mStableSince = 0;
++        mArmUntil = SystemClock.uptimeMillis() + ARM_DELAY_MS;
++        mIdleRegistered = mSensorManager.registerListener(mIdleListener, mAccelSensor,
++                IDLE_RATE_US, 0, mHandler);
++        if (DEBUG) {
++            Slog.d(TAG, "startIdle accel=" + mIdleRegistered);
++        }
++    }
++
++    private void stopIdleListeningLocked() {
++        if (mIdleRegistered) {
++            mSensorManager.unregisterListener(mIdleListener, mAccelSensor);
++            mIdleRegistered = false;
++        }
++        mIdleGravity = null;
++        mIdleReferenceGravity = null;
++        mIdleLastGravity = null;
++        mIdleLastTimestamp = 0;
++        mIdleLinear = 0;
++        mIdleRateRadS = 0;
++    }
++
++    private void startTrackingLocked() {
++        if (mTracking) {
++            return;
++        }
++        mHandler.removeCallbacks(mTrackingTimeoutRunnable);
++        mTracking = true;
++        mTrackingStart = SystemClock.uptimeMillis();
++        mMaxTiltRad = mLastTilt;
++        mMaxLinear = Math.max(0, mIdleLinear);
++        mStartFlatAngle = flatAngleFromHorizontal(mIdleReferenceGravity);
++        mStableSince = 0;
++        mHandler.postDelayed(mTrackingTimeoutRunnable, TRACKING_MS + 100);
++        if (DEBUG) {
++            Slog.d(TAG, "startTracking tilt=" + mLastTilt + " linear=" + mIdleLinear);
++        }
++    }
++
++    private void stopTrackingLocked() {
++        mHandler.removeCallbacks(mTrackingTimeoutRunnable);
++        mTracking = false;
++        mStableSince = 0;
++    }
++
++    private void stopEverythingLocked() {
++        stopIdleListeningLocked();
++        stopTrackingLocked();
++        mCooldownUntil = 0;
++    }
++
++    private void failTrackingLocked() {
++        recordResultLocked("rejected");
++        if (DEBUG) {
++            Slog.d(TAG, "raise not detected maxTilt=" + mMaxTiltRad
++                    + " maxLinear=" + mMaxLinear);
++        }
++        stopTrackingLocked();
++        // Use the current orientation as the new baseline so that putting the phone back
++        // down does not immediately look like another raise.
++        if (mIdleGravity != null) {
++            mIdleReferenceGravity = mIdleGravity.clone();
++        }
++        mCooldownUntil = SystemClock.uptimeMillis() + COOLDOWN_MS;
++    }
++
++    private void triggerWakeUpLocked() {
++        recordResultLocked("wake");
++        if (DEBUG) {
++            Slog.d(TAG, "raise detected maxTilt=" + mMaxTiltRad
++                    + " maxLinear=" + mMaxLinear);
++        }
++        stopEverythingLocked();
++        mTriggerRequested = false;
++        mSoftwareRequested = false;
++        mHandler.post(mWakeUpRunnable);
++    }
++
++    private void onIdleAccelLocked(SensorEvent event) {
++        if (!mSoftwareRequested || !mTriggerRequested) {
++            return;
++        }
++        long now = SystemClock.uptimeMillis();
++        long eventTimeMs = event.timestamp / 1_000_000L;
++        if (mIdleGravity == null) {
++            mIdleGravity = event.values.clone();
++            mIdleReferenceGravity = mIdleGravity.clone();
++            mIdleLastGravity = mIdleGravity.clone();
++            mIdleLastTimestamp = eventTimeMs;
++            return;
++        }
++
++        long dtMs = eventTimeMs - mIdleLastTimestamp;
++        if (dtMs <= 0) {
++            dtMs = IDLE_RATE_US / 1000;
++        } else if (dtMs > 250) {
++            dtMs = 250;
++        }
++        mIdleLastTimestamp = eventTimeMs;
++        float dt = dtMs / 1000f;
++
++        float[] previousGravity = mIdleGravity;
++        mIdleGravity = new float[3];
++        for (int i = 0; i < 3; i++) {
++            mIdleGravity[i] = previousGravity[i]
++                    + IDLE_GRAVITY_FILTER * (event.values[i] - previousGravity[i]);
++        }
++
++        float dx = mIdleGravity[0] - mIdleLastGravity[0];
++        float dy = mIdleGravity[1] - mIdleLastGravity[1];
++        float dz = mIdleGravity[2] - mIdleLastGravity[2];
++        float rateRad = (float) Math.sqrt(dx * dx + dy * dy + dz * dz) / dt;
++        float magnitude = (float) Math.sqrt(event.values[0] * event.values[0]
++                + event.values[1] * event.values[1]
++                + event.values[2] * event.values[2]);
++        float linear = magnitude - GRAVITY_EARTH;
++        mIdleRateRadS = rateRad;
++        mIdleLinear = linear;
++
++        // Let the reference follow the phone while it is not being raised. Freezing it
++        // during tracking keeps the measured tilt stable until the gesture is decided.
++        if (!mTracking) {
++            float alpha = 1f - (float) Math.exp(-dt / REFERENCE_TIME_CONSTANT_S);
++            for (int i = 0; i < 3; i++) {
++                mIdleReferenceGravity[i] += alpha * (mIdleGravity[i] - mIdleReferenceGravity[i]);
++            }
++        }
++
++        float tilt = angleBetween(mIdleReferenceGravity, mIdleGravity);
++        mLastTilt = tilt;
++        mIdleLastGravity = mIdleGravity;
++
++        // The gravity estimate is only trustworthy while the phone is nearly still.
++        // During a lift, a carry or a sideways push the measured vector is bent by linear
++        // acceleration, so waiting for the quiet part of the gesture is what separates a
++        // real change of orientation from plain translation.
++        boolean quiet = rateRad <= RAISE_QUIET_RATE_RAD_S
++                && Math.abs(linear) <= RAISE_QUIET_LINEAR;
++
++        if (mTracking) {
++            if (tilt > mMaxTiltRad) {
++                mMaxTiltRad = tilt;
++            }
++            if (linear > mMaxLinear) {
++                mMaxLinear = linear;
++            }
++            long elapsed = now - mTrackingStart;
++            if (elapsed > TRACKING_MS) {
++                failTrackingLocked();
++                return;
++            }
++            if (elapsed > CANCEL_GRACE_MS
++                    && (mMaxTiltRad < RAISE_CANCEL_TILT_RAD
++                    || tilt < RAISE_CANCEL_TILT_RAD)) {
++                failTrackingLocked();
++                return;
++            }
++            // Only trust a tilt that is present when the phone has stopped moving, only
++            // when that resting pose is upright in portrait rather than flat or on its
++            // side, and only when the phone has become more upright than it was at the
++            // start. The last rule is what rejects laying the phone down: that motion also
++            // passes through upright poses, but it ends flatter, not more upright.
++            float flatAngle = flatAngleFromHorizontal(mIdleGravity);
++            if (!quiet
++                    || tilt < RAISE_CONFIRM_TILT_RAD
++                    || flatAngle < mStartFlatAngle + RAISE_MIN_FLAT_GAIN_RAD
++                    || !isViewingPose(mIdleGravity)) {
++                mStableSince = 0;
++                return;
++            }
++            if (mStableSince == 0) {
++                mStableSince = now;
++            } else if (now - mStableSince >= STABLE_MS) {
++                triggerWakeUpLocked();
++            }
++            return;
++        }
++
++        if (now < mArmUntil || now < mCooldownUntil) {
++            return;
++        }
++        if (linear >= RAISE_START_LINEAR || rateRad >= RAISE_START_RATE_RAD_S) {
++            if (DEBUG) {
++                Slog.d(TAG, "raise start tilt=" + tilt
++                        + " linear=" + linear + " rate=" + rateRad);
++            }
++            startTrackingLocked();
++        }
++    }
++
++    private static float flatAngleFromHorizontal(float[] gravity) {
++        if (gravity == null) {
++            return 0;
++        }
++        float xy = (float) Math.hypot(gravity[0], gravity[1]);
++        return (float) Math.atan2(xy, Math.abs(gravity[2]));
++    }
++
++    /**
++     * Returns whether the gravity vector describes a phone being looked at in portrait:
++     * not flat on a surface and not lying on its side. The check deliberately ignores
++     * yaw, so it works regardless of which way the user is facing.
++     */
++    private static boolean isViewingPose(float[] gravity) {
++        if (gravity == null) {
++            return false;
++        }
++        float gx = gravity[0];
++        float gy = gravity[1];
++        float gz = gravity[2];
++        float magnitude = (float) Math.sqrt(gx * gx + gy * gy + gz * gz);
++        if (magnitude < 1f) {
++            return false;
++        }
++        float flatAngle = flatAngleFromHorizontal(gravity);
++        return flatAngle >= RAISE_POSE_MIN_FLAT_RAD
++                && Math.abs(gx) <= RAISE_POSE_MAX_SIDE_FRACTION * magnitude
++                && gy >= RAISE_POSE_MIN_UP_FRACTION * magnitude;
++    }
++
++    private void onPutDownAccelLocked(SensorEvent event) {
++        if (!mPutDownRequested) {
++            return;
++        }
++        if (mPutDownGravity == null) {
++            mPutDownGravity = event.values.clone();
++        } else {
++            for (int i = 0; i < 3; i++) {
++                mPutDownGravity[i] = mPutDownGravity[i]
++                        + PUT_DOWN_FILTER * (event.values[i] - mPutDownGravity[i]);
++            }
++        }
++
++        long now = SystemClock.uptimeMillis();
++        if (now - mPutDownStart < PUT_DOWN_ARM_DELAY_MS) {
++            return;
++        }
++
++        float xy = (float) Math.hypot(mPutDownGravity[0], mPutDownGravity[1]);
++        float flatAngle = (float) Math.atan2(xy, Math.abs(mPutDownGravity[2]));
++        if (flatAngle > mPutDownMaxAngle) {
++            mPutDownMaxAngle = flatAngle;
++        }
++        if (flatAngle >= PUT_DOWN_TILT_ANGLE) {
++            mPutDownSawTilted = true;
++        }
++
++        if (mPutDownSawTilted
++                && flatAngle <= PUT_DOWN_FLAT_ANGLE
++                && mPutDownMaxAngle - flatAngle >= PUT_DOWN_DROP_ANGLE) {
++            if (mPutDownDropStart == 0) {
++                mPutDownDropStart = now;
++            } else if (now - mPutDownDropStart >= PUT_DOWN_CONFIRM_MS) {
++                mLastPutDown = "drop max=" + mPutDownMaxAngle
++                        + " now=" + flatAngle
++                        + " elapsed=" + (now - mPutDownDropStart);
++                stopPutDownLocked();
++                mHandler.post(mPutDownRunnable);
+             }
++        } else {
++            mPutDownDropStart = 0;
++        }
++    }
++
++    private static float angleBetween(float[] a, float[] b) {
++        float dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
++        float magA = (float) Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
++        float magB = (float) Math.sqrt(b[0] * b[0] + b[1] * b[1] + b[2] * b[2]);
++        if (magA == 0 || magB == 0) {
++            return 0;
+         }
++        float cos = dot / (magA * magB);
++        cos = Math.max(-1f, Math.min(1f, cos));
++        return (float) Math.acos(cos);
++    }
++
++    private void recordResultLocked(String result) {
++        mLastResult = result;
++        long elapsed = mTrackingStart != 0
++                ? SystemClock.uptimeMillis() - mTrackingStart : 0;
++        mHistory[mHistoryIndex] = result + " ms=" + elapsed
++                + " maxTilt=" + mMaxTiltRad + " maxLinear=" + mMaxLinear;
++        mHistoryIndex = (mHistoryIndex + 1) % HISTORY_SIZE;
+     }
+ 
+     public void dump(PrintWriter pw, String prefix) {
+@@ -78,6 +574,28 @@ public abstract class WakeGestureListener {
+             prefix += "  ";
+             pw.println(prefix + "mTriggerRequested=" + mTriggerRequested);
+             pw.println(prefix + "mSensor=" + mSensor);
++            if (mSoftwareSupported) {
++                pw.println(prefix + "mSoftwareRequested=" + mSoftwareRequested);
++                pw.println(prefix + "mIdleRegistered=" + mIdleRegistered);
++                pw.println(prefix + "mTracking=" + mTracking);
++                pw.println(prefix + "mAccelSensor=" + mAccelSensor);
++                pw.println(prefix + "mLastResult=" + mLastResult
++                        + " maxTilt=" + mMaxTiltRad + " maxLinear=" + mMaxLinear);
++                pw.println(prefix + "mLastTilt=" + mLastTilt
++                        + " linear=" + mIdleLinear + " rate=" + mIdleRateRadS);
++                pw.println(prefix + "mArmUntil=" + mArmUntil
++                        + " mCooldownUntil=" + mCooldownUntil);
++                pw.println(prefix + "mPutDownRequested=" + mPutDownRequested
++                        + " mPutDownRegistered=" + mPutDownRegistered
++                        + " mPutDownSawTilted=" + mPutDownSawTilted);
++                pw.println(prefix + "mLastPutDown=" + mLastPutDown);
++                for (int i = 0; i < HISTORY_SIZE; i++) {
++                    int index = (mHistoryIndex + i) % HISTORY_SIZE;
++                    if (mHistory[index] != null) {
++                        pw.println(prefix + "history[" + i + "]=" + mHistory[index]);
++                    }
++                }
++            }
+         }
+     }
+ 
+@@ -91,10 +609,51 @@ public abstract class WakeGestureListener {
+         }
+     };
+ 
++    private final SensorEventListener mIdleListener = new SensorEventListener() {
++        @Override
++        public void onSensorChanged(SensorEvent event) {
++            synchronized (mLock) {
++                onIdleAccelLocked(event);
++            }
++        }
++
++        @Override
++        public void onAccuracyChanged(Sensor sensor, int accuracy) {
++        }
++    };
++
++    private final SensorEventListener mPutDownListener = new SensorEventListener() {
++        @Override
++        public void onSensorChanged(SensorEvent event) {
++            synchronized (mLock) {
++                onPutDownAccelLocked(event);
++            }
++        }
++
++        @Override
++        public void onAccuracyChanged(Sensor sensor, int accuracy) {
++        }
++    };
++
++    private final Runnable mTrackingTimeoutRunnable = () -> {
++        synchronized (mLock) {
++            if (mTracking) {
++                failTrackingLocked();
++            }
++        }
++    };
++
+     private final Runnable mWakeUpRunnable = new Runnable() {
+         @Override
+         public void run() {
+             onWakeUp();
+         }
+     };
++
++    private final Runnable mPutDownRunnable = new Runnable() {
++        @Override
++        public void run() {
++            onPutDown();
++        }
++    };
+ }

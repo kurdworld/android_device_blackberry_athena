@@ -1,0 +1,368 @@
+diff --git a/res/values/lineage_strings.xml b/res/values/lineage_strings.xml
+index f223b4c384..46eab2a1d8 100644
+--- a/res/values/lineage_strings.xml
++++ b/res/values/lineage_strings.xml
+@@ -48,6 +48,7 @@
+     <!-- Hide labels -->
+     <string name="desktop_show_labels">Show icon labels on desktop</string>
+     <string name="drawer_show_labels">Show icon labels in drawer</string>
++    <string name="dock_show_labels">Show icon labels on dock</string>
+ 
+     <!-- Search bar -->
+     <string name="pref_show_hotseat_qsb_title">Show search bar</string>
+diff --git a/res/xml/launcher_preferences.xml b/res/xml/launcher_preferences.xml
+index 3ef7795214..d10623e761 100644
+--- a/res/xml/launcher_preferences.xml
++++ b/res/xml/launcher_preferences.xml
+@@ -94,6 +94,12 @@
+         android:defaultValue="true"
+         android:persistent="true" />
+ 
++    <SwitchPreferenceCompat
++        android:key="pref_dock_show_labels"
++        android:title="@string/dock_show_labels"
++        android:defaultValue="false"
++        android:persistent="true" />
++
+     <SwitchPreferenceCompat
+         android:defaultValue="true"
+         android:key="pref_enable_minus_one"
+diff --git a/src/com/android/launcher3/BubbleTextView.java b/src/com/android/launcher3/BubbleTextView.java
+index 0def97e986..cb13167f7e 100644
+--- a/src/com/android/launcher3/BubbleTextView.java
++++ b/src/com/android/launcher3/BubbleTextView.java
+@@ -26,6 +26,7 @@ import static com.android.launcher3.Flags.enableContrastTiles;
+ import static com.android.launcher3.Flags.enableScalabilityForDesktopExperience;
+ import static com.android.launcher3.LauncherPrefs.ALLAPPS_THEMED_ICONS;
+ import static com.android.launcher3.LauncherPrefs.SHOW_DESKTOP_LABELS;
++import static com.android.launcher3.LauncherPrefs.SHOW_DOCK_LABELS;
+ import static com.android.launcher3.LauncherPrefs.SHOW_DRAWER_LABELS;
+ import static com.android.launcher3.UtilitiesKt.drawWorkspaceItemSelectionHighlight;
+ import static com.android.launcher3.graphics.AutomatedIconDelegate.newAutomatedIcon;
+@@ -309,6 +310,11 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
+ 
+     private boolean mShouldShowLabel;
+ 
++    private boolean mShouldShowLabelByDisplay;
++
++    @ViewDebug.ExportedProperty(category = "launcher")
++    private boolean mIsInHotseat;
++
+     private boolean mThemeAllAppsIcons;
+ 
+     private CancellableTask mIconLoadRequest;
+@@ -387,6 +393,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
+             mShouldShowLabel = SHOW_DESKTOP_LABELS.get(context);
+         }
+ 
++        mShouldShowLabelByDisplay = mShouldShowLabel;
+ 
+         mIconSize = a.getDimensionPixelSize(R.styleable.BubbleTextView_iconSizeOverride,
+                 defaultIconSize);
+@@ -1237,6 +1244,39 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
+         return mShouldShowLabel;
+     }
+ 
++    /**
++     * Marks this view as belonging to the hotseat/dock and updates its label visibility.
++     */
++    public void setInHotseat(boolean inHotseat) {
++        mIsInHotseat = inHotseat;
++        updateLabelVisibility();
++    }
++
++    private void updateLabelVisibility() {
++        boolean showLabel;
++        if (mDisplay == DISPLAY_TASKBAR) {
++            showLabel = false;
++        } else if (mIsInHotseat) {
++            showLabel = SHOW_DOCK_LABELS.get(getContext());
++        } else {
++            showLabel = mShouldShowLabelByDisplay;
++        }
++        if (mShouldShowLabel == showLabel) {
++            return;
++        }
++        mShouldShowLabel = showLabel;
++        if (showLabel) {
++            if (getTag() instanceof ItemInfo info) {
++                applyLabel(info);
++            }
++        } else {
++            mLastOriginalText = null;
++            mLastModifiedText = null;
++            mBreakPointsIntArray = null;
++            setText("");
++        }
++    }
++
+     /**
+      * Whether or not an App title contrast tile should be drawn for this element.
+      **/
+diff --git a/src/com/android/launcher3/CellLayout.java b/src/com/android/launcher3/CellLayout.java
+index 2fd4bffb69..8fe1113034 100644
+--- a/src/com/android/launcher3/CellLayout.java
++++ b/src/com/android/launcher3/CellLayout.java
+@@ -58,6 +58,7 @@ import androidx.core.view.ViewCompat;
+ import com.android.app.animation.Interpolators;
+ import com.android.launcher3.LauncherSettings.Favorites;
+ import com.android.launcher3.accessibility.DragAndDropAccessibilityDelegate;
++import com.android.launcher3.apppairs.AppPairIcon;
+ import com.android.launcher3.celllayout.CellLayoutLayoutParams;
+ import com.android.launcher3.celllayout.CellPosMapper.CellPos;
+ import com.android.launcher3.celllayout.DelegatedCellDrawing;
+@@ -67,6 +68,7 @@ import com.android.launcher3.celllayout.ReorderParameters;
+ import com.android.launcher3.celllayout.ReorderPreviewAnimation;
+ import com.android.launcher3.config.FeatureFlags;
+ import com.android.launcher3.dragndrop.DraggableView;
++import com.android.launcher3.folder.FolderIcon;
+ import com.android.launcher3.folder.PreviewBackground;
+ import com.android.launcher3.model.data.ItemInfo;
+ import com.android.launcher3.model.data.LauncherAppWidgetInfo;
+@@ -770,10 +772,15 @@ public class CellLayout extends ViewGroup {
+             CellLayoutLayoutParams params, boolean markCells) {
+         final CellLayoutLayoutParams lp = params;
+ 
+-        // Hotseat icons - remove text
+-        if (child instanceof BubbleTextView) {
+-            BubbleTextView bubbleChild = (BubbleTextView) child;
+-            bubbleChild.setContainerTextVisibility(mContainerType != HOTSEAT);
++        // Update label visibility based on the container type.
++        if (child instanceof BubbleTextView bubbleChild) {
++            bubbleChild.setInHotseat(mContainerType == HOTSEAT);
++            bubbleChild.setContainerTextVisibility(
++                    mContainerType != HOTSEAT || bubbleChild.shouldShowLabel());
++        } else if (child instanceof FolderIcon folderChild) {
++            folderChild.setInHotseat(mContainerType == HOTSEAT);
++        } else if (child instanceof AppPairIcon appPairChild) {
++            appPairChild.setInHotseat(mContainerType == HOTSEAT);
+         }
+ 
+         child.setScaleX(DEFAULT_SCALE);
+diff --git a/src/com/android/launcher3/DeviceProfile.java b/src/com/android/launcher3/DeviceProfile.java
+index fd203ab04c..322ecf5747 100644
+--- a/src/com/android/launcher3/DeviceProfile.java
++++ b/src/com/android/launcher3/DeviceProfile.java
+@@ -17,6 +17,7 @@
+ package com.android.launcher3;
+ 
+ import static com.android.launcher3.InvariantDeviceProfile.createDisplayOptionSpec;
++import static com.android.launcher3.LauncherPrefs.SHOW_DOCK_LABELS;
+ import static com.android.launcher3.Utilities.dpiFromPx;
+ import static com.android.launcher3.icons.IconNormalizer.ICON_VISIBLE_AREA_FACTOR;
+ import static com.android.launcher3.taskbar.TaskbarManagerImpl.ENABLE_TASKBAR_URI;
+@@ -128,6 +129,7 @@ public class DeviceProfile {
+     private HotseatProfile mHotseatProfile;
+ 
+     private final boolean mIsHotseatQsbEnabled;
++    private final boolean mIsDockLabelsEnabled;
+ 
+     private SysuiProfile mSysuiProfile;
+ 
+@@ -183,6 +185,7 @@ public class DeviceProfile {
+         mHotseatProfile = new HotseatProfile(false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                 0, 0, 0, 0, 0, false);
+         mIsHotseatQsbEnabled = false;
++        mIsDockLabelsEnabled = false;
+         mTaskbarProfile = new TaskbarProfile(0, 0, 0, 0, 0, false, false, false);
+         mFolderProfile = new FolderProfile(0, 0, 0, 0, 0, new Point(), 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                 0);
+@@ -239,6 +242,7 @@ public class DeviceProfile {
+                 mDeviceProperties.createWindowBounds());
+ 
+         mIsHotseatQsbEnabled = LauncherPrefs.isHotseatQsbEnabled(context);
++        mIsDockLabelsEnabled = SHOW_DOCK_LABELS.get(context);
+ 
+         final Resources res = context.getResources();
+ 
+@@ -453,7 +457,8 @@ public class DeviceProfile {
+                 /*displayOptionSpec*/ displayOptionSpec,
+                 /*deviceProperties*/ mDeviceProperties,
+                 /*panelCount*/ getPanelCount(),
+-                /*mIsScalableGrid*/ mIsScalableGrid
++                /*mIsScalableGrid*/ mIsScalableGrid,
++                /*isDockLabelsEnabled*/ mIsDockLabelsEnabled
+         );
+ 
+         mDropTargetProfile = DropTargetProfile
+@@ -1208,10 +1213,17 @@ public class DeviceProfile {
+                 return getWorkspaceProfile().getCellHeightPx();
+             case CellLayout.FOLDER:
+                 return mFolderProfile.getCellHeightPx();
+-            case CellLayout.HOTSEAT:
++            case CellLayout.HOTSEAT: {
+                 // The hotseat is the only container where the cell height is going to be
+                 // different from the content within that cell.
+-                return getWorkspaceProfile().getIconSizePx();
++                int hotseatContentHeight = getWorkspaceProfile().getIconSizePx();
++                if (mIsDockLabelsEnabled) {
++                    hotseatContentHeight += getWorkspaceProfile().getIconDrawablePaddingPx()
++                            + Utilities.calculateTextHeight(
++                                    getWorkspaceProfile().getIconTextSizePx());
++                }
++                return hotseatContentHeight;
++            }
+             default:
+                 // ??
+                 return 0;
+diff --git a/src/com/android/launcher3/InvariantDeviceProfile.java b/src/com/android/launcher3/InvariantDeviceProfile.java
+index 92528c022f..31134f20ff 100644
+--- a/src/com/android/launcher3/InvariantDeviceProfile.java
++++ b/src/com/android/launcher3/InvariantDeviceProfile.java
+@@ -24,6 +24,7 @@ import static com.android.launcher3.LauncherPrefs.FIXED_LANDSCAPE_MODE;
+ import static com.android.launcher3.LauncherPrefs.GRID_NAME;
+ import static com.android.launcher3.LauncherPrefs.NON_FIXED_LANDSCAPE_GRID_NAME;
+ import static com.android.launcher3.LauncherPrefs.SHOW_DESKTOP_LABELS;
++import static com.android.launcher3.LauncherPrefs.SHOW_DOCK_LABELS;
+ import static com.android.launcher3.LauncherPrefs.SHOW_DRAWER_LABELS;
+ import static com.android.launcher3.LauncherPrefs.SHOW_HOTSEAT_QSB;
+ import static com.android.launcher3.LauncherPrefs.WORKSPACE_ITEMS_LABEL_HIDDEN;
+@@ -310,14 +311,16 @@ public class InvariantDeviceProfile {
+                     DRAWER_OPEN_KEYBOARD.getSharedPrefKey().equals(key) ||
+                     SHOW_DESKTOP_LABELS.getSharedPrefKey().equals(key) ||
+                     SHOW_DRAWER_LABELS.getSharedPrefKey().equals(key) ||
++                    SHOW_DOCK_LABELS.getSharedPrefKey().equals(key) ||
+                     SHOW_HOTSEAT_QSB.getSharedPrefKey().equals(key)) {
+                 onConfigChanged();
+             }
+         };
+         prefs.addListener(prefListener, FIXED_LANDSCAPE_MODE, ENABLE_TWOLINE_ALLAPPS_TOGGLE,
+-                SHOW_HOTSEAT_QSB);
++                SHOW_HOTSEAT_QSB, SHOW_DOCK_LABELS);
+         lifeCycle.addCloseable(() -> prefs.removeListener(prefListener,
+-                FIXED_LANDSCAPE_MODE, ENABLE_TWOLINE_ALLAPPS_TOGGLE, SHOW_HOTSEAT_QSB));
++                FIXED_LANDSCAPE_MODE, ENABLE_TWOLINE_ALLAPPS_TOGGLE, SHOW_HOTSEAT_QSB,
++                SHOW_DOCK_LABELS));
+ 
+         SimpleBroadcastReceiver localeReceiver = new SimpleBroadcastReceiver(context,
+                 mMainExecutor, i -> onConfigChanged());
+diff --git a/src/com/android/launcher3/LauncherPrefs.kt b/src/com/android/launcher3/LauncherPrefs.kt
+index c624c3530d..8ad7a1dfe6 100644
+--- a/src/com/android/launcher3/LauncherPrefs.kt
++++ b/src/com/android/launcher3/LauncherPrefs.kt
+@@ -265,6 +265,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
+         @JvmField val DRAWER_OPEN_KEYBOARD = backedUpItem("pref_drawer_open_keyboard", false)
+         @JvmField val SHOW_DESKTOP_LABELS = backedUpItem("pref_desktop_show_labels", true)
+         @JvmField val SHOW_DRAWER_LABELS = backedUpItem("pref_drawer_show_labels", true)
++        @JvmField val SHOW_DOCK_LABELS = backedUpItem("pref_dock_show_labels", false)
+         @JvmField val SLEEP_GESTURE = backedUpItem("pref_sleep_gesture", false)
+         @JvmField val WORKSPACE_LOCK = backedUpItem("pref_workspace_lock", false)
+         @JvmField
+diff --git a/src/com/android/launcher3/WorkspaceLayoutManager.java b/src/com/android/launcher3/WorkspaceLayoutManager.java
+index e69faab82f..4cfbc92457 100644
+--- a/src/com/android/launcher3/WorkspaceLayoutManager.java
++++ b/src/com/android/launcher3/WorkspaceLayoutManager.java
+@@ -111,16 +111,7 @@ public interface WorkspaceLayoutManager {
+         if (container == LauncherSettings.Favorites.CONTAINER_HOTSEAT
+                 || container == LauncherSettings.Favorites.CONTAINER_HOTSEAT_PREDICTION) {
+             layout = getHotseat();
+-
+-            // Hide folder title in the hotseat
+-            if (child instanceof FolderIcon) {
+-                ((FolderIcon) child).setTextVisible(false);
+-            }
+         } else {
+-            // Show folder title if not in the hotseat
+-            if (child instanceof FolderIcon) {
+-                ((FolderIcon) child).setTextVisible(true);
+-            }
+             layout = getScreenWithId(screenId);
+         }
+ 
+diff --git a/src/com/android/launcher3/apppairs/AppPairIcon.kt b/src/com/android/launcher3/apppairs/AppPairIcon.kt
+index 02928974f4..abb4c4bbe3 100644
+--- a/src/com/android/launcher3/apppairs/AppPairIcon.kt
++++ b/src/com/android/launcher3/apppairs/AppPairIcon.kt
+@@ -118,6 +118,19 @@ class AppPairIcon :
+         titleTextView.applyLabel(newTitle)
+     }
+ 
++    /** Marks this icon as belonging to the hotseat/dock and updates its title visibility. */
++    fun setInHotseat(inHotseat: Boolean) {
++        titleTextView.setInHotseat(inHotseat)
++        updateTitleAndTextView()
++        titleTextView.setContainerTextVisibility(
++            if (inHotseat) {
++                titleTextView.shouldShowLabel()
++            } else {
++                container != BubbleTextView.DISPLAY_TASKBAR
++            }
++        )
++    }
++
+     /** Updates the accessibility title with a formatted string template. */
+     fun updateAccessibilityTitle() {
+         val app1 = info.getFirstApp().title
+diff --git a/src/com/android/launcher3/deviceprofile/HotseatProfile.kt b/src/com/android/launcher3/deviceprofile/HotseatProfile.kt
+index 78bc47555d..85a9d7def2 100644
+--- a/src/com/android/launcher3/deviceprofile/HotseatProfile.kt
++++ b/src/com/android/launcher3/deviceprofile/HotseatProfile.kt
+@@ -18,6 +18,7 @@ package com.android.launcher3.deviceprofile
+ 
+ import com.android.launcher3.DeviceProfile
+ import com.android.launcher3.InvariantDeviceProfile
++import com.android.launcher3.Utilities.calculateTextHeight
+ import com.android.launcher3.Utilities.getIconVisibleSizePx
+ import com.android.launcher3.deviceprofile.HotseatProfileInitialValues.Factory.calculateHotseatBarSizePx
+ import com.android.launcher3.folder.ClippedFolderIconLayoutRule.ICON_OVERLAP_FACTOR
+@@ -375,6 +376,7 @@ data class HotseatProfile(
+             deviceProperties: DeviceProperties,
+             panelCount: Int,
+             mIsScalableGrid: Boolean,
++            isDockLabelsEnabled: Boolean,
+         ): HotseatProfile {
+ 
+             val hotseatWithBorderAndSpace =
+@@ -389,6 +391,15 @@ data class HotseatProfile(
+                     numShownHotseatIconsParam = displayOptionSpec.numShownHotseatIcons,
+                 )
+ 
++            val hotseatCellHeightPx =
++                ceil(workspaceProfile.iconSizePx * ICON_OVERLAP_FACTOR).toInt() +
++                    (if (isDockLabelsEnabled) {
++                        workspaceProfile.iconDrawablePaddingPx +
++                            calculateTextHeight(workspaceProfile.iconTextSizePx.toFloat())
++                    } else {
++                        0
++                    })
++
+             return HotseatProfile(
+                 areNavButtonsInline = hotseatProfileInitialValues.areNavButtonsInline,
+                 navButtonsLayoutWidthPx = hotseatProfileInitialValues.navButtonsLayoutWidthPx,
+@@ -406,7 +417,7 @@ data class HotseatProfile(
+                 maxIconSpacePx = hotseatProfileInitialValues.maxIconSpacePx,
+                 barBottomSpacePx = hotseatProfileInitialValues.barBottomSpacePx,
+                 qsbSpace = hotseatProfileInitialValues.qsbSpace,
+-                cellHeightPx = ceil(workspaceProfile.iconSizePx * ICON_OVERLAP_FACTOR).toInt(),
++                cellHeightPx = hotseatCellHeightPx,
+                 barSizePx =
+                     calculateHotseatBarSizePx(
+                         hotseatIconSizePx = workspaceProfile.iconSizePx,
+diff --git a/src/com/android/launcher3/folder/FolderIcon.java b/src/com/android/launcher3/folder/FolderIcon.java
+index c426a7c52f..ee10a97617 100644
+--- a/src/com/android/launcher3/folder/FolderIcon.java
++++ b/src/com/android/launcher3/folder/FolderIcon.java
+@@ -17,6 +17,7 @@
+ package com.android.launcher3.folder;
+ 
+ import static com.android.launcher3.UtilitiesKt.drawWorkspaceItemSelectionHighlight;
++import static com.android.launcher3.LauncherPrefs.SHOW_DOCK_LABELS;
+ import static com.android.launcher3.folder.ClippedFolderIconLayoutRule.ICON_OVERLAP_FACTOR;
+ import static com.android.launcher3.folder.ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW;
+ import static com.android.launcher3.folder.FolderGridOrganizer.createFolderGridOrganizer;
+@@ -680,6 +681,15 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
+         }
+     }
+ 
++    /** Marks this folder icon as belonging to the hotseat/dock and updates its title visibility. */
++    public void setInHotseat(boolean inHotseat) {
++        mFolderName.setInHotseat(inHotseat);
++        if (mInfo != null && mFolderName.shouldShowLabel()) {
++            mFolderName.applyLabel(mInfo.title);
++        }
++        setTextVisible(!inHotseat || SHOW_DOCK_LABELS.get(getContext()));
++    }
++
+     @Override
+     public int getIconHeight() {
+         Rect rect = new Rect();

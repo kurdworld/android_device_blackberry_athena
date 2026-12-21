@@ -1,0 +1,89 @@
+diff --git a/services/core/java/com/android/server/power/PowerManagerService.java b/services/core/java/com/android/server/power/PowerManagerService.java
+index 19942b61abfc..eeb50b295a59 100644
+--- a/services/core/java/com/android/server/power/PowerManagerService.java
++++ b/services/core/java/com/android/server/power/PowerManagerService.java
+@@ -51,6 +51,7 @@ import android.annotation.UserIdInt;
+ import android.app.ActivityManager;
+ import android.app.ActivityManager.ProcessState;
+ import android.app.SynchronousUserSwitchObserver;
++import android.app.UiModeManager;
+ import android.app.compat.CompatChanges;
+ import android.compat.annotation.ChangeId;
+ import android.compat.annotation.EnabledSince;
+@@ -399,7 +400,15 @@ public final class PowerManagerService extends SystemService
+ 
+     private boolean mButtonLightOnKeypressOnly;
+     private boolean mKeyboardLightOnKeypressOnly;
+ 
++    // Android Auto keeps restarting user activity, which restarts the button
++    // backlight timeout over and over and makes the navigation lights blink.
++    // Hold them steady while automotive projection is active.
++    private boolean mAutomotiveProjectionActive;
++    private final UiModeManager.OnProjectionStateChangedListener
++            mOnProjectionStateChangedListener = (type, packages) ->
++                    onAutomotiveProjectionStateChanged(!packages.isEmpty());
++
+     @Nullable
+     private WindowManagerInternal mWindowManagerInternal;
+ 
+@@ -1607,6 +1616,15 @@ public final class PowerManagerService extends SystemService
+             updatePowerStateLocked();
+         }
+ 
++        final UiModeManager uiModeManager = mContext.getSystemService(UiModeManager.class);
++        if (uiModeManager != null) {
++            uiModeManager.addOnProjectionStateChangedListener(
++                    UiModeManager.PROJECTION_TYPE_AUTOMOTIVE,
++                    mContext.getMainExecutor(), mOnProjectionStateChangedListener);
++            onAutomotiveProjectionStateChanged((uiModeManager.getActiveProjectionTypes()
++                    & UiModeManager.PROJECTION_TYPE_AUTOMOTIVE) != 0);
++        }
++
+         final ContentResolver resolver = mContext.getContentResolver();
+         mConstants.start(resolver);
+ 
+@@ -3461,7 +3479,8 @@ public final class PowerManagerService extends SystemService
+                                 final long lastButtonActivityTimeout = mButtonTimeout +
+                                         powerGroup.getLastButtonActivityTimeLocked();
+ 
+-                                if (mButtonTimeout != 0 && now > lastButtonActivityTimeout) {
++                                if (mButtonTimeout > 0 && !mAutomotiveProjectionActive
++                                        && now >= lastButtonActivityTimeout) {
+                                     mButtonsLight.setBrightness(BRIGHTNESS_OFF_FLOAT);
+                                     powerGroup.setButtonOnLocked(false);
+                                 } else {
+@@ -5169,6 +5188,34 @@ public final class PowerManagerService extends SystemService
+         }
+     }
+ 
++    private void onAutomotiveProjectionStateChanged(boolean active) {
++        synchronized (mLock) {
++            if (mAutomotiveProjectionActive != active) {
++                mAutomotiveProjectionActive = active;
++                updatePowerStateLocked();
++            }
++        }
++    }
++
++    private void notifyKeyPressedInternal(boolean isKeyboardKey) {
++        synchronized (mLock) {
++            final PowerGroup powerGroup = mPowerGroups.get(Display.DEFAULT_DISPLAY_GROUP);
++            if (powerGroup == null) {
++                return;
++            }
++            final long now = mClock.uptimeMillis();
++            if (isKeyboardKey) {
++                powerGroup.setKeyboardPressedLocked(true);
++                powerGroup.setLastKeyboardActivityTimeLocked(now);
++            } else {
++                powerGroup.setButtonPressedLocked(true);
++                powerGroup.setLastButtonActivityTimeLocked(now);
++            }
++            mDirty |= DIRTY_USER_ACTIVITY;
++            updatePowerStateLocked();
++        }
++    }
++
+     private void setButtonBrightnessOverrideFromWindowManagerInternal(float brightness) {
+         synchronized (mLock) {
+             if (!BrightnessSynchronizer.floatEquals(mButtonBrightnessOverrideFromWindowManager,

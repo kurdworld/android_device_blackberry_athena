@@ -1,0 +1,385 @@
+diff --git a/PermissionController/res/values-night/perm_sections.xml b/PermissionController/res/values-night/perm_sections.xml
+new file mode 100644
+index 0000000..c0416aa
+--- /dev/null
++++ b/PermissionController/res/values-night/perm_sections.xml
+@@ -0,0 +1,23 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Dark theme: tone-80 circles, as on the main Settings page. -->
++<resources>
++    <color name="perm_section_cyan_bg">#ff60d5f3</color>
++    <color name="perm_section_green_bg">#ff80da88</color>
++    <color name="perm_section_orange_bg">#ffffb683</color>
++    <color name="perm_section_purple_bg">#ffd9bafd</color>
++</resources>
+diff --git a/PermissionController/res/values/perm_sections.xml b/PermissionController/res/values/perm_sections.xml
+new file mode 100644
+index 0000000..b6154b1
+--- /dev/null
++++ b/PermissionController/res/values/perm_sections.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Permission manager sections, coloured like the main Settings page icons
++     (Settings homepage_<hue>_bg / _fg: Material 3 reference palette tone 90 / 30). -->
++<resources>
++    <string name="perm_section_personal">Location &amp; personal data</string>
++    <string name="perm_section_communication">Communication</string>
++    <string name="perm_section_media">Media &amp; sensors</string>
++    <string name="perm_section_more">Health, alerts &amp; more</string>
++
++    <color name="perm_section_cyan_bg">#ffacedff</color>
++    <color name="perm_section_cyan_fg">#ff004e5d</color>
++    <color name="perm_section_green_bg">#ffbeefbb</color>
++    <color name="perm_section_green_fg">#ff00522c</color>
++    <color name="perm_section_orange_bg">#ffffdcc3</color>
++    <color name="perm_section_orange_fg">#ff753403</color>
++    <color name="perm_section_purple_bg">#ffeedcfe</color>
++    <color name="perm_section_purple_fg">#ff5629a4</color>
++
++    <dimen name="perm_section_icon_size">40dp</dimen>
++    <dimen name="perm_section_symbol_size">24dp</dimen>
++</resources>
+diff --git a/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/ManagePermissionsFragment.java b/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/ManagePermissionsFragment.java
+index 15b76e5..9666334 100644
+--- a/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/ManagePermissionsFragment.java
++++ b/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/ManagePermissionsFragment.java
+@@ -17,10 +17,13 @@ package com.android.permissioncontroller.permission.ui.handheld;
+ 
+ import android.app.ActionBar;
+ import android.content.Context;
++import android.graphics.drawable.Drawable;
+ import android.os.Bundle;
+ import android.widget.ImageView;
+ 
+ import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
++import androidx.preference.PreferenceGroup;
+ import androidx.preference.PreferenceScreen;
+ import androidx.preference.PreferenceViewHolder;
+ 
+@@ -99,17 +102,7 @@ abstract class ManagePermissionsFragment extends PermissionsFrameFragment
+             setPreferenceScreen(screen);
+         }
+ 
+-        List<Preference> toRemove = new ArrayList<>();
+-        for (int i = screen.getPreferenceCount() - 1; i >= 0; i--) {
+-            Preference group = screen.getPreference(i);
+-            if (!mPermissionGroups.containsKey(group.getKey())) {
+-                toRemove.add(group);
+-            }
+-        }
+-
+-        for (Preference pref: toRemove) {
+-            screen.removePreference(pref);
+-        }
++        removeStalePreferences(screen);
+ 
+         for (String groupName : mPermissionGroups.keySet()) {
+ 
+@@ -121,15 +114,13 @@ abstract class ManagePermissionsFragment extends PermissionsFrameFragment
+                 preference = new FixedSizeIconPreference(context);
+                 preference.setOnPreferenceClickListener(this);
+                 preference.setKey(groupName);
+-                preference.setIcon(Utils.applyTint(context,
+-                        KotlinUtils.INSTANCE.getPermGroupIcon(context, groupName),
+-                        android.R.attr.colorControlNormal));
++                preference.setIcon(getPermGroupRowIcon(context, groupName));
+                 preference.setTitle(KotlinUtils.INSTANCE.getPermGroupLabel(context, groupName));
+                 // Set blank summary so that no resizing/jumping happens when the summary is
+                 // loaded.
+                 preference.setSummary(" ");
+                 preference.setPersistent(false);
+-                screen.addPreference(preference);
++                getPreferenceParent(screen, groupName).addPreference(preference);
+             }
+             String summary;
+             if (group != null) {
+@@ -146,14 +137,60 @@ abstract class ManagePermissionsFragment extends PermissionsFrameFragment
+             preference.setSummary(summary);
+         }
+ 
+-        KotlinUtils.INSTANCE.sortPreferenceGroup(screen, (Preference lhs, Preference rhs) ->
+-                mCollator.compare(lhs.getTitle().toString(), rhs.getTitle().toString()),
+-                false
+-        );
++        sortPreferences(screen);
+ 
+         return screen;
+     }
+ 
++    /**
++     * Removes rows whose permission group is gone. Sections ({@link PreferenceCategory}) are
++     * kept and cleaned in place; the subclass that created them decides when to hide them.
++     */
++    private void removeStalePreferences(PreferenceGroup group) {
++        List<Preference> toRemove = new ArrayList<>();
++        for (int i = group.getPreferenceCount() - 1; i >= 0; i--) {
++            Preference pref = group.getPreference(i);
++            if (pref instanceof PreferenceCategory) {
++                removeStalePreferences((PreferenceGroup) pref);
++            } else if (!mPermissionGroups.containsKey(pref.getKey())) {
++                toRemove.add(pref);
++            }
++        }
++
++        for (Preference pref: toRemove) {
++            group.removePreference(pref);
++        }
++    }
++
++    /** Sorts rows by title; when the list has sections, the sections keep their order. */
++    private void sortPreferences(PreferenceGroup group) {
++        boolean hasSections = false;
++        for (int i = 0; i < group.getPreferenceCount(); i++) {
++            Preference pref = group.getPreference(i);
++            if (pref instanceof PreferenceCategory) {
++                hasSections = true;
++                sortPreferences((PreferenceGroup) pref);
++            }
++        }
++        if (!hasSections) {
++            KotlinUtils.INSTANCE.sortPreferenceGroup(group, (Preference lhs, Preference rhs) ->
++                    mCollator.compare(lhs.getTitle().toString(), rhs.getTitle().toString()),
++                    false
++            );
++        }
++    }
++
++    /** The group a permission group's row goes in. The standard list puts rows in sections. */
++    protected PreferenceGroup getPreferenceParent(PreferenceScreen screen, String groupName) {
++        return screen;
++    }
++
++    /** The icon for a permission group's row. */
++    protected Drawable getPermGroupRowIcon(Context context, String groupName) {
++        return Utils.applyTint(context, KotlinUtils.INSTANCE.getPermGroupIcon(context, groupName),
++                android.R.attr.colorControlNormal);
++    }
++
+     /**
+      * A preference whose icons have the same fixed size. Allows the setting of dividers above and
+      * below the preference.
+@@ -179,6 +216,10 @@ abstract class ManagePermissionsFragment extends PermissionsFrameFragment
+             icon.setAdjustViewBounds(true);
+             int size = getContext().getResources().getDimensionPixelSize(
+                     R.dimen.permission_preference_permission_group_icon_size);
++            // Coloured section icons are larger than the plain symbols; show them at full size.
++            if (getIcon() != null && getIcon().getIntrinsicWidth() > size) {
++                size = getIcon().getIntrinsicWidth();
++            }
+             icon.setMaxWidth(size);
+             icon.setMaxHeight(size);
+             icon.getLayoutParams().width = size;
+diff --git a/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/ManageStandardPermissionsFragment.java b/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/ManageStandardPermissionsFragment.java
+index 29560f0..cad695e 100644
+--- a/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/ManageStandardPermissionsFragment.java
++++ b/PermissionController/src/com/android/permissioncontroller/permission/ui/handheld/ManageStandardPermissionsFragment.java
+@@ -26,12 +26,21 @@ import static com.android.permissioncontroller.PermissionControllerStatsLog.PERM
+ import static com.android.permissioncontroller.permission.ui.handheld.UtilsKt.pressBack;
+ 
+ import android.app.Application;
++import android.content.Context;
++import android.content.res.Resources;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.LayerDrawable;
++import android.graphics.drawable.ShapeDrawable;
++import android.graphics.drawable.shapes.OvalShape;
+ import android.os.Bundle;
+ import android.util.Log;
++import android.view.Gravity;
+ import android.view.MenuItem;
+ 
+ import androidx.lifecycle.ViewModelProvider;
+ import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
++import androidx.preference.PreferenceGroup;
+ import androidx.preference.PreferenceScreen;
+ 
+ import com.android.modules.utils.build.SdkLevel;
+@@ -40,8 +49,11 @@ import com.android.permissioncontroller.R;
+ import com.android.permissioncontroller.permission.data.PermGroupsPackagesUiInfoLiveData;
+ import com.android.permissioncontroller.permission.ui.UnusedAppsFragment;
+ import com.android.permissioncontroller.permission.ui.model.ManageStandardPermissionsViewModel;
++import com.android.permissioncontroller.permission.utils.KotlinUtils;
+ import com.android.permissioncontroller.permission.utils.StringUtils;
+-import com.android.permissioncontroller.permission.utils.Utils;
++
++import java.util.HashMap;
++import java.util.Map;
+ 
+ /**
+  * Fragment that allows the user to manage standard permissions.
+@@ -53,6 +65,38 @@ public final class ManageStandardPermissionsFragment extends ManagePermissionsFr
+     private ManageStandardPermissionsViewModel mViewModel;
+     private long mSessionId;
+ 
++    // Sections, in screen order. Colours match the main Settings page icons (tone-80 circle,
++    // tone-30 symbol): cyan, green, orange and purple.
++    private static final String[] SECTION_KEYS = {
++            "perm_section_personal", "perm_section_communication", "perm_section_media",
++            "perm_section_more"};
++    private static final int[] SECTION_TITLES = {
++            R.string.perm_section_personal, R.string.perm_section_communication,
++            R.string.perm_section_media, R.string.perm_section_more};
++    private static final int[] SECTION_BACKGROUNDS = {
++            R.color.perm_section_cyan_bg, R.color.perm_section_green_bg,
++            R.color.perm_section_orange_bg, R.color.perm_section_purple_bg};
++    private static final int[] SECTION_SYMBOLS = {
++            R.color.perm_section_cyan_fg, R.color.perm_section_green_fg,
++            R.color.perm_section_orange_fg, R.color.perm_section_purple_fg};
++    private static final int SECTION_MORE = SECTION_KEYS.length - 1;
++    /** Permission group to section index; groups not listed go in the last section. */
++    private static final Map<String, Integer> GROUP_SECTIONS = new HashMap<>();
++    static {
++        GROUP_SECTIONS.put("android.permission-group.LOCATION", 0);
++        GROUP_SECTIONS.put("android.permission-group.CONTACTS", 0);
++        GROUP_SECTIONS.put("android.permission-group.CALENDAR", 0);
++        GROUP_SECTIONS.put("android.permission-group.PHONE", 1);
++        GROUP_SECTIONS.put("android.permission-group.SMS", 1);
++        GROUP_SECTIONS.put("android.permission-group.CALL_LOG", 1);
++        GROUP_SECTIONS.put("android.permission-group.CAMERA", 2);
++        GROUP_SECTIONS.put("android.permission-group.MICROPHONE", 2);
++        GROUP_SECTIONS.put("android.permission-group.READ_MEDIA_VISUAL", 2);
++        GROUP_SECTIONS.put("android.permission-group.READ_MEDIA_AURAL", 2);
++        GROUP_SECTIONS.put("android.permission-group.STORAGE", 2);
++        GROUP_SECTIONS.put("android.permission-group.NEARBY_DEVICES", 2);
++    }
++
+     /**
+      * Create a bundle with the arguments needed by this fragment
+      *
+@@ -137,17 +181,19 @@ public final class ManageStandardPermissionsFragment extends ManagePermissionsFr
+ 
+         Preference additionalPermissionsPreference = screen.findPreference(EXTRA_PREFS_KEY);
+         if (numExtraPermissions == 0) {
+-            if (additionalPermissionsPreference != null) {
+-                screen.removePreference(additionalPermissionsPreference);
++            if (additionalPermissionsPreference != null
++                    && additionalPermissionsPreference.getParent() != null) {
++                additionalPermissionsPreference.getParent()
++                        .removePreference(additionalPermissionsPreference);
+             }
+         } else {
+             if (additionalPermissionsPreference == null) {
+                 additionalPermissionsPreference = new FixedSizeIconPreference(
+                         getPreferenceManager().getContext());
+                 additionalPermissionsPreference.setKey(EXTRA_PREFS_KEY);
+-                additionalPermissionsPreference.setIcon(Utils.applyTint(getActivity(),
+-                        R.drawable.ic_more_items,
+-                        android.R.attr.colorControlNormal));
++                additionalPermissionsPreference.setIcon(sectionIcon(getActivity(),
++                        getActivity().getDrawable(R.drawable.ic_more_items), SECTION_MORE));
++                additionalPermissionsPreference.setOrder(Integer.MAX_VALUE);
+                 additionalPermissionsPreference.setTitle(R.string.additional_permissions);
+                 additionalPermissionsPreference.setOnPreferenceClickListener(preference -> {
+                     PermissionControllerStatsLog.write(
+@@ -162,7 +208,7 @@ public final class ManageStandardPermissionsFragment extends ManagePermissionsFr
+                     return true;
+                 });
+ 
+-                screen.addPreference(additionalPermissionsPreference);
++                getSection(screen, SECTION_MORE).addPreference(additionalPermissionsPreference);
+             }
+ 
+             additionalPermissionsPreference.setSummary(StringUtils.getIcuPluralsString(getContext(),
+@@ -186,9 +232,70 @@ public final class ManageStandardPermissionsFragment extends ManagePermissionsFr
+             screen.removePreference(autoRevokePreference);
+         }
+ 
++        // Hide sections that have nothing in them.
++        for (String key : SECTION_KEYS) {
++            PreferenceCategory section = screen.findPreference(key);
++            if (section != null) {
++                section.setVisible(section.getPreferenceCount() > 0);
++            }
++        }
++
+         return screen;
+     }
+ 
++    @Override
++    protected PreferenceGroup getPreferenceParent(PreferenceScreen screen, String groupName) {
++        return getSection(screen, sectionOf(groupName));
++    }
++
++    @Override
++    protected Drawable getPermGroupRowIcon(Context context, String groupName) {
++        return sectionIcon(context, KotlinUtils.INSTANCE.getPermGroupIcon(context, groupName),
++                sectionOf(groupName));
++    }
++
++    private static int sectionOf(String groupName) {
++        Integer section = GROUP_SECTIONS.get(groupName);
++        return section != null ? section : SECTION_MORE;
++    }
++
++    /**
++     * Returns the section at {@code index}. All sections are created together, in screen order,
++     * the first time one is needed, so later rows such as the footer stay below them.
++     */
++    private PreferenceCategory getSection(PreferenceScreen screen, int index) {
++        for (int i = 0; i < SECTION_KEYS.length; i++) {
++            if (screen.findPreference(SECTION_KEYS[i]) == null) {
++                PreferenceCategory section =
++                        new PreferenceCategory(getPreferenceManager().getContext());
++                section.setKey(SECTION_KEYS[i]);
++                section.setTitle(SECTION_TITLES[i]);
++                screen.addPreference(section);
++            }
++        }
++        return screen.findPreference(SECTION_KEYS[index]);
++    }
++
++    /** Main Settings page icon style: a coloured circle with the symbol on top. */
++    private static Drawable sectionIcon(Context context, Drawable symbol, int index) {
++        Resources res = context.getResources();
++        int size = res.getDimensionPixelSize(R.dimen.perm_section_icon_size);
++        int symbolSize = res.getDimensionPixelSize(R.dimen.perm_section_symbol_size);
++        ShapeDrawable circle = new ShapeDrawable(new OvalShape());
++        circle.getPaint().setColor(context.getColor(SECTION_BACKGROUNDS[index]));
++        circle.setIntrinsicWidth(size);
++        circle.setIntrinsicHeight(size);
++        if (symbol == null) {
++            return circle;
++        }
++        Drawable tinted = symbol.mutate();
++        tinted.setTint(context.getColor(SECTION_SYMBOLS[index]));
++        LayerDrawable icon = new LayerDrawable(new Drawable[] {circle, tinted});
++        icon.setLayerSize(1, symbolSize, symbolSize);
++        icon.setLayerGravity(1, Gravity.CENTER);
++        return icon;
++    }
++
+     private PermissionFooterPreference createAutoRevokeFooterPreferenceForSPlus() {
+         PermissionFooterPreference autoRevokePreference =
+                 new PermissionFooterPreference(getContext());

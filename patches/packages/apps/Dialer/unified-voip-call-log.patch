@@ -1,0 +1,2329 @@
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 6c40f9eaa..fec6e8044 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -112,6 +112,20 @@
+     <!-- Required to close the notification shade -->
+     <uses-permission android:name="android.permission.BROADCAST_CLOSE_SYSTEM_DIALOGS" />
+ 
++    <!-- Let the call log resolve the originating VoIP app's name and icon, including before it
++         has registered its PhoneAccount. Every self-managed VoIP app exports a telecom
++         ConnectionService; apps that support system-dialer callbacks are visible too. -->
++    <queries>
++        <intent>
++            <action android:name="android.telecom.ConnectionService" />
++        </intent>
++        <intent>
++            <action android:name="android.telecom.action.CALL_BACK" />
++        </intent>
++        <!-- Read WhatsApp's app label and icon, and detect whether it is installed. -->
++        <package android:name="com.whatsapp" />
++    </queries>
++
+     <application
+         android:name="com.android.dialer.binary.aosp.AospDialerApplication"
+         android:appCategory="social"
+@@ -154,6 +168,11 @@
+             android:label="@string/call_log_activity_title"
+             android:theme="@style/DialtactsTheme" />
+ 
++        <activity
++            android:name="com.android.dialer.app.calllog.VoipCallbackActivity"
++            android:exported="false"
++            android:theme="@style/TransparentTheme" />
++
+         <activity
+             android:name="com.android.dialer.app.AccountSelectionActivity"
+             android:exported="false"
+@@ -715,6 +734,19 @@
+             android:name="com.android.voicemail.impl.scheduling.TaskReceiver"
+             android:exported="false" />
+ 
++        <service
++            android:name="com.android.dialer.app.calllog.WhatsAppMissedCallListenerService"
++            android:exported="true"
++            android:label="@string/applicationLabel"
++            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
++            <intent-filter>
++                <action android:name="android.service.notification.NotificationListenerService" />
++            </intent-filter>
++            <meta-data
++                android:name="android.service.notification.default_filter_types"
++                android:value="CONVERSATIONS|ALERTING|SILENT|ONGOING" />
++        </service>
++
+         <service
+             android:name="com.android.voicemail.impl.scheduling.TaskSchedulerJobService"
+             android:exported="false"
+diff --git a/java/com/android/dialer/app/calllog/CallLogAdapter.java b/java/com/android/dialer/app/calllog/CallLogAdapter.java
+index c7dd5e0dd..5a9db06af 100644
+--- a/java/com/android/dialer/app/calllog/CallLogAdapter.java
++++ b/java/com/android/dialer/app/calllog/CallLogAdapter.java
+@@ -795,11 +795,23 @@ public class CallLogAdapter extends GroupingListAdapter
+   private PhoneCallDetails createPhoneCallDetails(
+       Cursor cursor, int count, final CallLogListItemViewHolder views) {
+     Assert.isMainThread();
+-    final String number = cursor.getString(CallLogQuery.NUMBER);
++    String number = cursor.getString(CallLogQuery.NUMBER);
+     final String postDialDigits = cursor.getString(CallLogQuery.POST_DIAL_DIGITS);
+     final String viaNumber = cursor.getString(CallLogQuery.VIA_NUMBER);
+     final int numberPresentation = cursor.getInt(CallLogQuery.NUMBER_PRESENTATION);
+     final ContactInfo cachedContactInfo = ContactInfoHelper.getContactInfo(cursor);
++    final String accountComponentName = cursor.getString(CallLogQuery.ACCOUNT_COMPONENT_NAME);
++    final String accountId = cursor.getString(CallLogQuery.ACCOUNT_ID);
++    // VoIP apps (for example WhatsApp) often write international numbers without the leading
++    // '+'. Restore it before the number is formatted, matched to a contact, or used for a
++    // callback. Do this from the component name too, so it also works before the app has
++    // re-registered its PhoneAccount after a reboot or update.
++    if (!TextUtils.isEmpty(number)
++        && !number.startsWith("+")
++        && PhoneNumberUtils.isGlobalPhoneNumber("+" + number)
++        && isVoipAccount(TelecomUtil.composePhoneAccountHandle(accountComponentName, accountId))) {
++      number = "+" + number;
++    }
+     final PhoneCallDetails details =
+         new PhoneCallDetails(number, numberPresentation, postDialDigits);
+     details.viaNumber = viaNumber;
+@@ -810,8 +822,8 @@ public class CallLogAdapter extends GroupingListAdapter
+     details.geocode = cursor.getString(CallLogQuery.GEOCODED_LOCATION);
+     details.callTypes = getCallTypes(cursor, count);
+ 
+-    details.accountComponentName = cursor.getString(CallLogQuery.ACCOUNT_COMPONENT_NAME);
+-    details.accountId = cursor.getString(CallLogQuery.ACCOUNT_ID);
++    details.accountComponentName = accountComponentName;
++    details.accountId = accountId;
+     details.cachedContactInfo = cachedContactInfo;
+ 
+     if (!cursor.isNull(CallLogQuery.DATA_USAGE)) {
+@@ -819,6 +831,7 @@ public class CallLogAdapter extends GroupingListAdapter
+     }
+ 
+     views.rowId = cursor.getLong(CallLogQuery.ID);
++    views.uuid = cursor.getString(CallLogQuery.UUID);
+     // Stash away the Ids of the calls so that we can support deleting a row in the call log.
+     views.callIds = getCallIds(cursor, count);
+     details.previousGroup = getPreviousDayGroup(cursor);
+@@ -883,6 +896,12 @@ public class CallLogAdapter extends GroupingListAdapter
+ 
+     final PhoneAccountHandle accountHandle =
+         TelecomUtil.composePhoneAccountHandle(details.accountComponentName, details.accountId);
++    // Load the originating app's icon, label and colour on this worker thread; they are shown
++    // beside the account label when the row is rendered on the UI thread.
++    details.accountIcon = callLogCache.getAccountIcon(accountHandle);
++    callLogCache.getAccountLabel(accountHandle);
++    callLogCache.getAccountColor(accountHandle);
++    final boolean isVoipAccount = isVoipAccount(accountHandle);
+ 
+     final boolean isVoicemailNumber = callLogCache.isVoicemailNumber(accountHandle, details.number);
+ 
+@@ -895,9 +914,19 @@ public class CallLogAdapter extends GroupingListAdapter
+       // Lookup contacts with this number
+       // Only do remote lookup in first 5 rows.
+       int position = views.getAdapterPosition();
++      String lookupNumber = details.number + details.postDialDigits;
++      // VoIP calls log the number in international format without a leading '+'. Add it back
++      // so the number can be matched against contacts and formatted correctly. Check the
++      // account component as well, because the app may not have re-registered its PhoneAccount
++      // yet after a reboot or update.
++      if (isVoipAccount
++          && !lookupNumber.startsWith("+")
++          && PhoneNumberUtils.isGlobalPhoneNumber("+" + lookupNumber)) {
++        lookupNumber = "+" + lookupNumber;
++      }
+       info =
+           contactInfoCache.getValue(
+-              details.number + details.postDialDigits,
++              lookupNumber,
+               details.countryIso,
+               details.cachedContactInfo,
+               position < 5L);
+@@ -924,6 +953,14 @@ public class CallLogAdapter extends GroupingListAdapter
+       details.sourceType = info.sourceType;
+       details.objectId = info.objectId;
+       details.contactUserType = info.userType;
++    } else if (isVoipAccount
++        && details.cachedContactInfo != null
++        && !TextUtils.isEmpty(details.cachedContactInfo.name)) {
++      // Legacy VoIP calls can carry only a display name, without a number that could be looked
++      // up. Use the name the app stored in the call log so the row is still identifiable.
++      details.namePrimary = details.cachedContactInfo.name;
++      details.nameDisplayOrder =
++          ContactsComponent.get(activity).contactDisplayPreferences().getDisplayOrder();
+     }
+     LogUtil.d(
+         "CallLogAdapter.loadData",
+@@ -944,6 +981,12 @@ public class CallLogAdapter extends GroupingListAdapter
+     return true;
+   }
+ 
++  private boolean isVoipAccount(@Nullable PhoneAccountHandle accountHandle) {
++    // Use the cache: this is called on the main thread while binding rows, and the uncached
++    // lookup makes cross-process Telecom calls for every row.
++    return callLogCache.isVoipAccount(accountHandle);
++  }
++
+   private static String getNumberType(Resources res, PhoneCallDetails details) {
+     // Label doesn't make much sense if the information is coming from CNAP or Cequint Caller ID.
+     if (details.sourceType == ContactSource.Type.SOURCE_TYPE_CNAP
+diff --git a/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java b/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
+index 6ed0a9fe6..2fcdb3444 100644
+--- a/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
++++ b/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
+@@ -150,6 +150,8 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+    * used to track which call log entries have the action button section expanded.
+    */
+   public long rowId;
++  /** The UUID assigned by Telecom to a transactional VoIP call, or null for legacy calls. */
++  @Nullable public String uuid;
+   /**
+    * The call Ids for the calls represented by the current call log entry. Used when the user
+    * deletes a call log entry.
+@@ -421,8 +423,11 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+       return;
+     }
+ 
+-    // Treat as normal list item; show call button, if possible.
+-    if (!PhoneNumberHelper.canPlaceCallsTo(number, numberPresentation)) {
++    // Treat as normal list item; show call button, if possible. VoIP apps can also be called back
++    // when they did not write a number to the call log, for example WhatsApp missed calls which
++    // only carry a display name.
++    boolean isVoip = isVoipAccount();
++    if (!PhoneNumberHelper.canPlaceCallsTo(number, numberPresentation) && !isVoip) {
+       primaryActionButtonView.setTag(null);
+       primaryActionButtonView.setVisibility(View.GONE);
+       return;
+@@ -430,8 +435,14 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+ 
+     switch (callbackAction) {
+       case CallbackAction.IMS_VIDEO:
+-        primaryActionButtonView.setTag(
+-            IntentProvider.getReturnVideoCallIntentProvider(number, accountHandle));
++        if (isVoip) {
++          // Self-managed VoIP accounts do not support Telecom video calls; open the app instead,
++          // otherwise the button does nothing.
++          primaryActionButtonView.setTag(getVoipVideoCallIntentProvider());
++        } else {
++          primaryActionButtonView.setTag(
++              IntentProvider.getReturnVideoCallIntentProvider(number, accountHandle));
++        }
+         primaryActionButtonView.setContentDescription(
+             TextUtils.expandTemplate(
+                 context.getString(R.string.description_video_call_action), validNameOrNumber));
+@@ -439,7 +450,9 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+         primaryActionButtonView.setVisibility(View.VISIBLE);
+         break;
+       case CallbackAction.VOICE:
+-        if (callLogCache.isVoicemailNumber(accountHandle, number)) {
++        if (isVoipAccount()) {
++          primaryActionButtonView.setTag(getVoipCallIntentProvider());
++        } else if (callLogCache.isVoicemailNumber(accountHandle, number)) {
+           // Call to generic voicemail number, in case there are multiple accounts
+           primaryActionButtonView.setTag(IntentProvider.getReturnVoicemailCallIntentProvider());
+         } else if (canSupportAssistedDialing()) {
+@@ -460,8 +473,17 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+         primaryActionButtonView.setVisibility(View.VISIBLE);
+         break;
+       default:
+-        primaryActionButtonView.setTag(null);
+-        primaryActionButtonView.setVisibility(View.GONE);
++        if (isVoip) {
++          primaryActionButtonView.setTag(getVoipCallIntentProvider());
++          primaryActionButtonView.setContentDescription(
++              TextUtils.expandTemplate(
++                  context.getString(R.string.description_call_action), validNameOrNumber));
++          primaryActionButtonView.setImageResource(R.drawable.quantum_ic_call_vd_theme_24);
++          primaryActionButtonView.setVisibility(View.VISIBLE);
++        } else {
++          primaryActionButtonView.setTag(null);
++          primaryActionButtonView.setVisibility(View.GONE);
++        }
+     }
+   }
+ 
+@@ -471,6 +493,8 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+    */
+   private void bindActionButtons() {
+     boolean canPlaceCallToNumber = PhoneNumberHelper.canPlaceCallsTo(number, numberPresentation);
++    boolean isVoip = isVoipAccount();
++    boolean canCallBack = canPlaceCallToNumber || isVoip;
+ 
+     // Hide the call buttons by default. We then set it to be visible when appropriate below.
+     // This saves us having to remember to set it to GONE in multiple places.
+@@ -529,8 +553,10 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+     TextView callTypeOrLocationView =
+         ((TextView) callButtonView.findViewById(R.id.call_type_or_location_text));
+ 
+-    if (canPlaceCallToNumber) {
+-      if (canSupportAssistedDialing()) {
++    if (canCallBack) {
++      if (isVoip) {
++        callButtonView.setTag(getVoipCallIntentProvider());
++      } else if (canSupportAssistedDialing()) {
+         callButtonView.setTag(
+             IntentProvider.getAssistedDialIntentProvider(
+                 number, context, context.getSystemService(TelephonyManager.class)));
+@@ -568,7 +594,10 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+         // available. Otherwise try to set it as a Duo call.
+         if (CallUtil.isVideoEnabled(context)
+             && (hasPlacedCarrierVideoCall() || canSupportCarrierVideoCall())) {
+-          videoCallButtonView.setTag(IntentProvider.getReturnVideoCallIntentProvider(number));
++          videoCallButtonView.setTag(
++              isVoip
++                  ? getVoipVideoCallIntentProvider()
++                  : IntentProvider.getReturnVideoCallIntentProvider(number));
+           videoCallButtonView.setVisibility(View.VISIBLE);
+           break;
+         }
+@@ -578,8 +607,15 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+         }
+         break;
+       default:
+-        callButtonView.setVisibility(View.GONE);
+-        videoCallButtonView.setVisibility(View.GONE);
++        if (isVoip) {
++          // Legacy VoIP rows may have no number, but still have an app-specific way to return
++          // the call (for example WhatsApp's missed-call notification action).
++          callButtonView.setVisibility(View.VISIBLE);
++          videoCallButtonView.setVisibility(View.GONE);
++        } else {
++          callButtonView.setVisibility(View.GONE);
++          videoCallButtonView.setVisibility(View.GONE);
++        }
+     }
+ 
+     // For voicemail calls, show the voicemail playback layout; hide otherwise.
+@@ -681,6 +717,59 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+     return accountHandle.getComponentName().equals(defaultPhoneAccountHandle.getComponentName());
+   }
+ 
++  private boolean isVoipAccount() {
++    return callLogCache.isVoipAccount(accountHandle);
++  }
++
++  /**
++   * Returns the callback action for a VoIP call log entry.
++   *
++   * <p>Transactional (core-telecom) calls have a UUID and are returned through the documented
++   * {@code TelecomManager.placeCall(call_log_uri)} flow, which lets Telecom launch the app's
++   * {@code ACTION_CALL_BACK} activity. Legacy self-managed calls have no UUID and cannot be called
++   * back through Telecom: WhatsApp uses its own entry points (see {@link
++   * IntentProvider#getWhatsAppIntentProvider}), other apps are opened.
++   */
++  private IntentProvider getVoipCallIntentProvider() {
++    if (!TextUtils.isEmpty(uuid) && rowId > 0) {
++      return IntentProvider.getVoipCallbackIntentProvider(rowId);
++    }
++    if (isWhatsAppRow()) {
++      return getWhatsAppIntentProvider(/* video= */ false, /* useNotificationAction= */ true);
++    }
++    return IntentProvider.getOpenVoipAppIntentProvider(accountHandle);
++  }
++
++  /**
++   * Returns the action for the video-call button on a VoIP row. A Telecom video call through a
++   * WhatsApp row does nothing, so WhatsApp rows use WhatsApp's own entry points. The missed-call
++   * notification's "Call back" returns the call as it was made, so it is only used for video calls.
++   */
++  private IntentProvider getVoipVideoCallIntentProvider() {
++    if (isWhatsAppRow()) {
++      return getWhatsAppIntentProvider(
++          /* video= */ true,
++          /* useNotificationAction= */ callbackAction == CallbackAction.IMS_VIDEO);
++    }
++    return getVoipCallIntentProvider();
++  }
++
++  private boolean isWhatsAppRow() {
++    return accountHandle != null
++        && WhatsAppMissedCallListenerService.WHATSAPP_PACKAGE.equals(
++            accountHandle.getComponentName().getPackageName());
++  }
++
++  private IntentProvider getWhatsAppIntentProvider(boolean video, boolean useNotificationAction) {
++    return IntentProvider.getWhatsAppIntentProvider(
++        accountHandle.getId(),
++        number,
++        countryIso,
++        nameOrNumber == null ? null : nameOrNumber.toString(),
++        video,
++        useNotificationAction);
++  }
++
+   private boolean canSupportAssistedDialing() {
+     return info != null && info.lookupKey != null;
+   }
+diff --git a/java/com/android/dialer/app/calllog/CallLogNotificationsQueryHelper.java b/java/com/android/dialer/app/calllog/CallLogNotificationsQueryHelper.java
+index 00d08de0a..2522818f0 100644
+--- a/java/com/android/dialer/app/calllog/CallLogNotificationsQueryHelper.java
++++ b/java/com/android/dialer/app/calllog/CallLogNotificationsQueryHelper.java
+@@ -35,6 +35,7 @@ import androidx.annotation.WorkerThread;
+ import androidx.core.os.UserManagerCompat;
+ 
+ import com.android.dialer.R;
++import com.android.dialer.calllogutils.PhoneAccountUtils;
+ import com.android.dialer.calllogutils.PhoneNumberDisplayUtil;
+ import com.android.dialer.common.LogUtil;
+ import com.android.dialer.common.database.Selection;
+@@ -42,6 +43,7 @@ import com.android.dialer.location.GeoUtil;
+ import com.android.dialer.phonenumbercache.ContactInfo;
+ import com.android.dialer.phonenumbercache.ContactInfoHelper;
+ import com.android.dialer.phonenumberutil.PhoneNumberHelper;
++import com.android.dialer.telecom.TelecomUtil;
+ import com.android.dialer.util.PermissionsUtil;
+ 
+ import java.util.ArrayList;
+@@ -50,6 +52,16 @@ import java.util.concurrent.TimeUnit;
+ 
+ /** Helper class operating on call log notifications. */
+ public class CallLogNotificationsQueryHelper {
++  /**
++   * Call log URI used for missed-call notifications. VoIP rows written by self-managed apps have a
++   * UUID and are hidden by the provider unless this parameter is set.
++   */
++  private static final Uri CALLS_URI_WITH_VOIP =
++      Calls.CONTENT_URI_WITH_VOICEMAIL
++          .buildUpon()
++          .appendQueryParameter(Calls.INCLUDE_VOIP_CALLS_PARAM_KEY, "true")
++          .build();
++
+   private final Context context;
+   private final NewCallsQuery newCallsQuery;
+   private final ContactInfoHelper contactInfoHelper;
+@@ -228,6 +240,24 @@ public class CallLogNotificationsQueryHelper {
+     return contactInfo;
+   }
+ 
++  /**
++   * Given a call log entry, get {@link ContactInfo}. Rows from VoIP apps (for example WhatsApp)
++   * can carry only the caller's display name, stored in the call log, with no number to look up.
++   * Use that name when the lookup did not find a contact.
++   */
++  public ContactInfo getContactInfo(@NonNull NewCall call) {
++    ContactInfo contactInfo = getContactInfo(call.number, call.numberPresentation, call.countryIso);
++    if (call.numberPresentation == Calls.PRESENTATION_ALLOWED
++        && !TextUtils.isEmpty(call.cachedName)
++        && (TextUtils.isEmpty(contactInfo.name)
++            || TextUtils.equals(contactInfo.name, contactInfo.formattedNumber)
++            || TextUtils.equals(contactInfo.name, contactInfo.number)
++            || TextUtils.equals(contactInfo.name, context.getString(R.string.unknown)))) {
++      contactInfo.name = call.cachedName;
++    }
++    return contactInfo;
++  }
++
+   /** Allows determining the new calls for which a notification should be generated. */
+   public interface NewCallsQuery {
+ 
+@@ -262,6 +292,10 @@ public class CallLogNotificationsQueryHelper {
+     public final String accountId;
+     public final String countryIso;
+     public final long dateMs;
++    /** UUID assigned by Telecom to a transactional VoIP call, or null for legacy calls. */
++    @Nullable public final String uuid;
++    /** Caller name stored in the call log, used when there is no number to look up. */
++    @Nullable public final String cachedName;
+ 
+     public NewCall(
+         Uri callsUri,
+@@ -271,7 +305,9 @@ public class CallLogNotificationsQueryHelper {
+         String accountComponentName,
+         String accountId,
+         String countryIso,
+-        long dateMs) {
++        long dateMs,
++        @Nullable String uuid,
++        @Nullable String cachedName) {
+       this.callsUri = callsUri;
+       this.voicemailUri = voicemailUri;
+       this.number = number;
+@@ -280,6 +316,8 @@ public class CallLogNotificationsQueryHelper {
+       this.accountId = accountId;
+       this.countryIso = countryIso;
+       this.dateMs = dateMs;
++      this.uuid = uuid;
++      this.cachedName = cachedName;
+     }
+   }
+ 
+@@ -297,7 +335,9 @@ public class CallLogNotificationsQueryHelper {
+       Calls.PHONE_ACCOUNT_COMPONENT_NAME,
+       Calls.PHONE_ACCOUNT_ID,
+       Calls.COUNTRY_ISO,
+-      Calls.DATE
++      Calls.DATE,
++      Calls.UUID,
++      Calls.CACHED_NAME
+     };
+ 
+     private static final int ID_COLUMN_INDEX = 0;
+@@ -308,6 +348,8 @@ public class CallLogNotificationsQueryHelper {
+     private static final int PHONE_ACCOUNT_ID_COLUMN_INDEX = 5;
+     private static final int COUNTRY_ISO_COLUMN_INDEX = 6;
+     private static final int DATE_COLUMN_INDEX = 7;
++    private static final int UUID_COLUMN_INDEX = 8;
++    private static final int CACHED_NAME_COLUMN_INDEX = 9;
+ 
+     private final ContentResolver contentResolver;
+     private final Context context;
+@@ -360,7 +402,7 @@ public class CallLogNotificationsQueryHelper {
+       Selection selection = selectionBuilder.build();
+       try (Cursor cursor =
+           contentResolver.query(
+-              Calls.CONTENT_URI_WITH_VOICEMAIL,
++              CALLS_URI_WITH_VOIP,
+               PROJECTION,
+               selection.getSelection(),
+               selection.getSelectionArgs(),
+@@ -399,7 +441,7 @@ public class CallLogNotificationsQueryHelper {
+               .build();
+       try (Cursor cursor =
+           contentResolver.query(
+-              Calls.CONTENT_URI_WITH_VOICEMAIL,
++              CALLS_URI_WITH_VOIP,
+               PROJECTION,
+               selection.getSelection(),
+               selection.getSelectionArgs(),
+@@ -421,15 +463,31 @@ public class CallLogNotificationsQueryHelper {
+           ContentUris.withAppendedId(
+               Calls.CONTENT_URI_WITH_VOICEMAIL, cursor.getLong(ID_COLUMN_INDEX));
+       Uri voicemailUri = voicemailUriString == null ? null : Uri.parse(voicemailUriString);
++      final String accountComponentName =
++          cursor.getString(PHONE_ACCOUNT_COMPONENT_NAME_COLUMN_INDEX);
++      final String accountId = cursor.getString(PHONE_ACCOUNT_ID_COLUMN_INDEX);
++      String number = cursor.getString(NUMBER_COLUMN_INDEX);
++      // VoIP apps can log an international number without the leading '+'. Add it back so the
++      // notification shows and calls back the same number as the call log.
++      if (!TextUtils.isEmpty(number)
++          && !number.startsWith("+")
++          && PhoneNumberUtils.isGlobalPhoneNumber("+" + number)
++          && PhoneAccountUtils.isVoipAccount(
++              context,
++              TelecomUtil.composePhoneAccountHandle(accountComponentName, accountId))) {
++        number = "+" + number;
++      }
+       return new NewCall(
+           callsUri,
+           voicemailUri,
+-          cursor.getString(NUMBER_COLUMN_INDEX),
++          number,
+           cursor.getInt(NUMBER_PRESENTATION_COLUMN_INDEX),
+-          cursor.getString(PHONE_ACCOUNT_COMPONENT_NAME_COLUMN_INDEX),
+-          cursor.getString(PHONE_ACCOUNT_ID_COLUMN_INDEX),
++          accountComponentName,
++          accountId,
+           cursor.getString(COUNTRY_ISO_COLUMN_INDEX),
+-          cursor.getLong(DATE_COLUMN_INDEX));
++          cursor.getLong(DATE_COLUMN_INDEX),
++          cursor.getString(UUID_COLUMN_INDEX),
++          cursor.getString(CACHED_NAME_COLUMN_INDEX));
+     }
+   }
+ }
+diff --git a/java/com/android/dialer/app/calllog/CallLogNotificationsService.java b/java/com/android/dialer/app/calllog/CallLogNotificationsService.java
+index d2d31a3c1..795122564 100644
+--- a/java/com/android/dialer/app/calllog/CallLogNotificationsService.java
++++ b/java/com/android/dialer/app/calllog/CallLogNotificationsService.java
+@@ -72,7 +72,13 @@ public class CallLogNotificationsService extends IntentService {
+   public static final String ACTION_LEGACY_VOICEMAIL_DISMISSED =
+       "com.android.dialer.calllog.ACTION_LEGACY_VOICEMAIL_DISMISSED";
+ 
+-  private static final String EXTRA_PHONE_ACCOUNT_HANDLE = "PHONE_ACCOUNT_HANDLE";
++  static final String EXTRA_PHONE_ACCOUNT_HANDLE = "PHONE_ACCOUNT_HANDLE";
++
++  /** UUID of a transactional VoIP call, used for the documented callback path. */
++  static final String EXTRA_MISSED_CALL_UUID = "MISSED_CALL_UUID";
++
++  /** Phone-account id of the missed call, used for the WhatsApp notification callback. */
++  static final String EXTRA_MISSED_CALL_ACCOUNT_ID = "MISSED_CALL_ACCOUNT_ID";
+ 
+   public static final int UNKNOWN_MISSED_CALL_COUNT = -1;
+ 
+@@ -177,7 +183,10 @@ public class CallLogNotificationsService extends IntentService {
+             .callBackFromMissedCall(
+                 intent.getStringExtra(
+                     MissedCallNotificationReceiver.EXTRA_NOTIFICATION_PHONE_NUMBER),
+-                intent.getData());
++                intent.getData(),
++                intent.getParcelableExtra(EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class),
++                intent.getStringExtra(EXTRA_MISSED_CALL_UUID),
++                intent.getStringExtra(EXTRA_MISSED_CALL_ACCOUNT_ID));
+         break;
+       default:
+         LogUtil.e("CallLogNotificationsService.onHandleIntent", "no handler for action: " + action);
+diff --git a/java/com/android/dialer/app/calllog/IntentProvider.java b/java/com/android/dialer/app/calllog/IntentProvider.java
+index 10d6a891e..cbc2d09ae 100644
+--- a/java/com/android/dialer/app/calllog/IntentProvider.java
++++ b/java/com/android/dialer/app/calllog/IntentProvider.java
+@@ -17,16 +17,26 @@
+ 
+ package com.android.dialer.app.calllog;
+ 
++import android.app.ActivityOptions;
++import android.app.PendingIntent;
++import android.content.ContentUris;
+ import android.content.ContentValues;
+ import android.content.Context;
+ import android.content.Intent;
++import android.content.pm.PackageManager;
+ import android.net.Uri;
++import android.provider.CallLog.Calls;
+ import android.provider.ContactsContract;
+ import android.telecom.PhoneAccountHandle;
+ import android.telephony.TelephonyManager;
++import android.util.Log;
++import android.widget.Toast;
++
++import androidx.annotation.Nullable;
+ 
+ import com.android.contacts.common.model.Contact;
+ import com.android.contacts.common.model.ContactLoader;
++import com.android.dialer.R;
+ import com.android.dialer.app.AccountSelectionActivity;
+ import com.android.dialer.calldetails.CallDetailsEntries;
+ import com.android.dialer.calldetails.OldCallDetailsActivity;
+@@ -70,6 +80,156 @@ public abstract class IntentProvider {
+     };
+   }
+ 
++  /**
++   * Returns a callback provider for a transactional VoIP call. The call log URI is passed to
++   * {@link android.telecom.TelecomManager#placeCall(Uri, android.os.Bundle)}; Telecom reads the
++   * UUID from that row and launches the app's ACTION_CALL_BACK activity.
++   *
++   * <p>The URI includes {@code include_voip_calls} because the call log provider hides rows with a
++   * UUID unless that parameter is present, even for single-row queries.
++   */
++  public static IntentProvider getVoipCallbackIntentProvider(final long callLogId) {
++    return new IntentProvider() {
++      @Override
++      public Intent getClickIntent(Context context) {
++        Intent intent = new Intent(context, VoipCallbackActivity.class);
++        intent.setData(ContentUris.withAppendedId(Calls.CONTENT_URI_WITH_VOIP_CALLS, callLogId));
++        return intent;
++      }
++    };
++  }
++
++  /**
++   * Legacy self-managed VoIP calls have no UUID and cannot be returned through Telecom. Open the
++   * originating app so the user can return the call there.
++   */
++  public static IntentProvider getOpenVoipAppIntentProvider(
++      final PhoneAccountHandle accountHandle) {
++    return new IntentProvider() {
++      @Override
++      public Intent getClickIntent(Context context) {
++        if (accountHandle == null) {
++          return null;
++        }
++        String packageName = accountHandle.getComponentName().getPackageName();
++        Intent launchIntent = context.getPackageManager().getLaunchIntentForPackage(packageName);
++        if (launchIntent == null) {
++          showAppNotReady(context, accountHandle);
++          return null;
++        }
++        Toast toast =
++            Toast.makeText(
++                context,
++                context.getString(
++                    R.string.voip_call_open_app, getAppLabel(context, accountHandle)),
++                Toast.LENGTH_SHORT);
++        context.getMainExecutor().execute(toast::show);
++        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++        return launchIntent;
++      }
++    };
++  }
++
++  /**
++   * Returns a WhatsApp call in the best way available, in this order:
++   *
++   * <ol>
++   *   <li>WhatsApp's contact entry for the caller, which starts the call straight away. WhatsApp
++   *       only adds these when it is registered on this phone as the main device.
++   *   <li>The "Call back" action of WhatsApp's missed-call notification, while it is still posted.
++   *   <li>The caller's WhatsApp chat, so the call is one tap away. Needs a number.
++   *   <li>WhatsApp itself.
++   * </ol>
++   *
++   * @param useNotificationAction whether the missed-call notification's "Call back" action suits
++   *     this button. It returns the call the way it was made, so the video button only uses it for
++   *     video calls.
++   */
++  public static IntentProvider getWhatsAppIntentProvider(
++      @Nullable final String accountId,
++      @Nullable final String number,
++      @Nullable final String countryIso,
++      @Nullable final String name,
++      final boolean video,
++      final boolean useNotificationAction) {
++    return new IntentProvider() {
++      @Override
++      public Intent getClickIntent(Context context) {
++        Intent callIntent =
++            WhatsAppCalls.getContactCallIntent(context, number, countryIso, name, video);
++        if (callIntent != null) {
++          return callIntent;
++        }
++        PendingIntent callback =
++            useNotificationAction ? WhatsAppMissedCallListenerService.getCallback(accountId) : null;
++        if (callback != null) {
++          // WhatsApp's call screen opens from Dialer's tap, so pass on Dialer's permission to start
++          // activities; without it the system may block WhatsApp's activity start.
++          ActivityOptions options = ActivityOptions.makeBasic();
++          options.setPendingIntentBackgroundActivityStartMode(
++              ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS);
++          try {
++            callback.send(context, 0, null, null, null, null, options.toBundle());
++            return null;
++          } catch (PendingIntent.CanceledException e) {
++            Log.w(TAG, "WhatsApp missed-call action is no longer available", e);
++          } catch (RuntimeException e) {
++            Log.w(TAG, "Could not replay the WhatsApp missed-call action", e);
++          }
++        }
++        Intent launchIntent = WhatsAppCalls.getChatIntent(context, number, countryIso);
++        if (launchIntent == null) {
++          launchIntent =
++              context
++                  .getPackageManager()
++                  .getLaunchIntentForPackage(WhatsAppMissedCallListenerService.WHATSAPP_PACKAGE);
++        }
++        if (launchIntent == null) {
++          return null;
++        }
++        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++        Toast toast =
++            Toast.makeText(
++                context,
++                context.getString(R.string.voip_call_open_app, getWhatsAppLabel(context)),
++                Toast.LENGTH_SHORT);
++        context.getMainExecutor().execute(toast::show);
++        return launchIntent;
++      }
++    };
++  }
++
++  private static CharSequence getWhatsAppLabel(Context context) {
++    PackageManager packageManager = context.getPackageManager();
++    try {
++      return packageManager.getApplicationLabel(
++          packageManager.getApplicationInfo(
++              WhatsAppMissedCallListenerService.WHATSAPP_PACKAGE, 0));
++    } catch (PackageManager.NameNotFoundException e) {
++      return WhatsAppMissedCallListenerService.WHATSAPP_PACKAGE;
++    }
++  }
++
++  static void showAppNotReady(Context context, PhoneAccountHandle accountHandle) {
++    Toast toast =
++        Toast.makeText(
++            context,
++            context.getString(R.string.voip_app_not_ready, getAppLabel(context, accountHandle)),
++            Toast.LENGTH_SHORT);
++    context.getMainExecutor().execute(toast::show);
++  }
++
++  private static CharSequence getAppLabel(Context context, PhoneAccountHandle accountHandle) {
++    String packageName = accountHandle.getComponentName().getPackageName();
++    try {
++      return context
++          .getPackageManager()
++          .getApplicationLabel(context.getPackageManager().getApplicationInfo(packageName, 0));
++    } catch (PackageManager.NameNotFoundException e) {
++      return packageName;
++    }
++  }
++
+   public static IntentProvider getAssistedDialIntentProvider(
+       final String number, final Context context, final TelephonyManager telephonyManager) {
+     return new IntentProvider() {
+diff --git a/java/com/android/dialer/app/calllog/MissedCallNotifier.java b/java/com/android/dialer/app/calllog/MissedCallNotifier.java
+index 85ca13515..14076ab7c 100644
+--- a/java/com/android/dialer/app/calllog/MissedCallNotifier.java
++++ b/java/com/android/dialer/app/calllog/MissedCallNotifier.java
+@@ -24,6 +24,7 @@ import android.app.Notification;
+ import android.app.PendingIntent;
+ import android.app.admin.DevicePolicyManager;
+ import android.content.ComponentName;
++import android.content.ContentUris;
+ import android.content.Context;
+ import android.content.Intent;
+ import android.graphics.Bitmap;
+@@ -54,6 +55,7 @@ import com.android.dialer.app.calllog.CallLogNotificationsQueryHelper.NewCall;
+ import com.android.dialer.app.contactinfo.ContactPhotoLoader;
+ import com.android.dialer.callintent.CallInitiationType;
+ import com.android.dialer.callintent.CallIntentBuilder;
++import com.android.dialer.calllogutils.PhoneAccountUtils;
+ import com.android.dialer.common.LogUtil;
+ import com.android.dialer.common.concurrent.DialerExecutor.Worker;
+ import com.android.dialer.notification.DialerNotificationManager;
+@@ -68,8 +70,10 @@ import com.android.dialer.theme.base.ThemeComponent;
+ import com.android.dialer.util.DialerUtils;
+ import com.android.dialer.util.IntentUtil;
+ 
++import java.util.Collections;
+ import java.util.Iterator;
+ import java.util.List;
++import java.util.Map;
+ import java.util.Set;
+ 
+ /** Creates a notification for calls that the user missed (neither answered nor rejected). */
+@@ -161,12 +165,12 @@ public class MissedCallNotifier implements Worker<Pair<Integer, String>, Void> {
+                   null,
+                   null,
+                   null,
+-                  System.currentTimeMillis());
++                  System.currentTimeMillis(),
++                  null,
++                  null);
+ 
+       // TODO: look up caller ID that is not in contacts.
+-      ContactInfo contactInfo =
+-          callLogNotificationsQueryHelper.getContactInfo(
+-              call.number, call.numberPresentation, call.countryIso);
++      ContactInfo contactInfo = callLogNotificationsQueryHelper.getContactInfo(call);
+       if (contactInfo.userType == ContactsUtils.USER_TYPE_WORK) {
+         titleText = context.getSystemService(DevicePolicyManager.class).getResources().getString(
+                 NOTIFICATION_MISSED_WORK_CALL_TITLE,
+@@ -255,10 +259,10 @@ public class MissedCallNotifier implements Worker<Pair<Integer, String>, Void> {
+   }
+ 
+   /**
+-   * Remove self-managed calls from {@code newCalls}. If a {@link PhoneAccount} declared it is
+-   * {@link PhoneAccount#CAPABILITY_SELF_MANAGED}, it should handle the in call UI and notifications
+-   * itself, but might still write to call log with {@link
+-   * PhoneAccount#EXTRA_LOG_SELF_MANAGED_CALLS}.
++   * Remove self-managed calls from {@code newCalls} unless the user has enabled call log
++   * integration for the originating app. Self-managed apps normally handle their own
++   * notifications, but apps integrated into the system call log (WhatsApp, Signal, ...) should
++   * also produce the same missed-call notification as a SIM call.
+    */
+   private void removeSelfManagedCalls(@Nullable List<NewCall> newCalls) {
+     if (newCalls == null) {
+@@ -266,6 +270,15 @@ public class MissedCallNotifier implements Worker<Pair<Integer, String>, Void> {
+     }
+ 
+     TelecomManager telecomManager = context.getSystemService(TelecomManager.class);
++    Map<String, Boolean> integrationStatus;
++    try {
++      integrationStatus = telecomManager.getVoipCallLogIntegrationStatus();
++    } catch (RuntimeException e) {
++      LogUtil.w(
++          "MissedCallNotifier.removeSelfManagedCalls",
++          "could not retrieve VoIP call log integration status", e);
++      integrationStatus = Collections.emptyMap();
++    }
+     Iterator<NewCall> iterator = newCalls.iterator();
+     while (iterator.hasNext()) {
+       NewCall call = iterator.next();
+@@ -281,10 +294,11 @@ public class MissedCallNotifier implements Worker<Pair<Integer, String>, Void> {
+       if (phoneAccount == null) {
+         continue;
+       }
+-      if (phoneAccount.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)) {
++      if (phoneAccount.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)
++          && !Boolean.TRUE.equals(integrationStatus.get(componentName.getPackageName()))) {
+         LogUtil.i(
+             "MissedCallNotifier.removeSelfManagedCalls",
+-            "ignoring self-managed call " + call.callsUri);
++            "ignoring self-managed call without call log integration " + call.callsUri);
+         iterator.remove();
+       }
+     }
+@@ -296,9 +310,7 @@ public class MissedCallNotifier implements Worker<Pair<Integer, String>, Void> {
+ 
+   private Notification getNotificationForCall(
+       @NonNull NewCall call, @Nullable String postCallMessage) {
+-    ContactInfo contactInfo =
+-        callLogNotificationsQueryHelper.getContactInfo(
+-            call.number, call.numberPresentation, call.countryIso);
++    ContactInfo contactInfo = callLogNotificationsQueryHelper.getContactInfo(call);
+ 
+     // Create a public viewable version of the notification, suitable for display when sensitive
+     // notification content is hidden.
+@@ -342,16 +354,19 @@ public class MissedCallNotifier implements Worker<Pair<Integer, String>, Void> {
+ 
+     // Add additional actions when the user isn't locked
+     if (UserManagerCompat.isUserUnlocked(context)) {
+-      if (!TextUtils.isEmpty(call.number)
++      boolean isWhatsAppCall =
++          call.accountId != null
++              && call.accountId.startsWith(WhatsAppMissedCallListenerService.ACCOUNT_ID_PREFIX);
++      if ((!TextUtils.isEmpty(call.number) || isWhatsAppCall)
+           && !TextUtils.equals(call.number, context.getString(R.string.handle_restricted))) {
+         builder.addAction(
+             new Notification.Action.Builder(
+                     Icon.createWithResource(context, R.drawable.quantum_ic_phone_vd_theme_24),
+                     context.getString(R.string.notification_missedCall_call_back),
+-                    createCallBackPendingIntent(call.number, call.callsUri))
++                    createCallBackPendingIntent(call))
+                 .build());
+ 
+-        if (!PhoneNumberHelper.isUriNumber(call.number)) {
++        if (!TextUtils.isEmpty(call.number) && !PhoneNumberHelper.isUriNumber(call.number)) {
+           builder.addAction(
+               new Notification.Action.Builder(
+                       Icon.createWithResource(context, R.drawable.quantum_ic_message_vd_theme_24),
+@@ -393,16 +408,81 @@ public class MissedCallNotifier implements Worker<Pair<Integer, String>, Void> {
+ 
+   /** Trigger an intent to make a call from a missed call number. */
+   @WorkerThread
+-  public void callBackFromMissedCall(String number, Uri callUri) {
++  public void callBackFromMissedCall(
++      String number,
++      Uri callUri,
++      @Nullable PhoneAccountHandle accountHandle,
++      @Nullable String uuid,
++      @Nullable String accountId) {
++    if (accountId != null
++        && accountId.startsWith(WhatsAppMissedCallListenerService.ACCOUNT_ID_PREFIX)) {
++      closeSystemDialogs(context);
++      CallLogNotificationsQueryHelper.markSingleMissedCallInCallLogAsRead(context, callUri);
++      MissedCallNotificationCanceller.cancelSingle(context, callUri);
++      Intent appIntent =
++          IntentProvider.getWhatsAppIntentProvider(
++                  accountId,
++                  number,
++                  /* countryIso= */ null,
++                  /* name= */ null,
++                  /* video= */ false,
++                  /* useNotificationAction= */ true)
++              .getClickIntent(context);
++      if (appIntent != null) {
++        DialerUtils.startActivityWithErrorToast(context, appIntent);
++      }
++      return;
++    }
++
++    if (accountHandle != null && PhoneAccountUtils.isVoipAccount(context, accountHandle)) {
++      if (!TextUtils.isEmpty(uuid) && callUri != null) {
++        // Transactional VoIP call: hand the call log row to Telecom, which launches the app's
++        // ACTION_CALL_BACK activity with the UUID. The provider hides UUID rows unless the
++        // include_voip_calls parameter is present, even for single-row queries.
++        closeSystemDialogs(context);
++        CallLogNotificationsQueryHelper.markSingleMissedCallInCallLogAsRead(context, callUri);
++        MissedCallNotificationCanceller.cancelSingle(context, callUri);
++        TelecomManager telecomManager = context.getSystemService(TelecomManager.class);
++        if (telecomManager != null) {
++          Uri callbackUri =
++              ContentUris.withAppendedId(
++                  Calls.CONTENT_URI_WITH_VOIP_CALLS, ContentUris.parseId(callUri));
++          try {
++            telecomManager.placeCall(callbackUri, null);
++          } catch (SecurityException | IllegalArgumentException e) {
++            LogUtil.w(
++                "MissedCallNotifier.callBackFromMissedCall",
++                "could not hand VoIP callback to Telecom",
++                e);
++          }
++        }
++        return;
++      }
++      // Legacy self-managed call: it has no UUID, so it cannot be returned through Telecom.
++      // Open the app and let the user return the call there.
++      Intent appIntent =
++          IntentProvider.getOpenVoipAppIntentProvider(accountHandle).getClickIntent(context);
++      if (appIntent == null) {
++        return;
++      }
++      closeSystemDialogs(context);
++      CallLogNotificationsQueryHelper.markSingleMissedCallInCallLogAsRead(context, callUri);
++      MissedCallNotificationCanceller.cancelSingle(context, callUri);
++      DialerUtils.startActivityWithErrorToast(context, appIntent);
++      return;
++    }
++
++    CallIntentBuilder builder =
++        new CallIntentBuilder(number, CallInitiationType.Type.MISSED_CALL_NOTIFICATION);
++    if (accountHandle != null) {
++      builder.setPhoneAccountHandle(accountHandle);
++    }
+     closeSystemDialogs(context);
+     CallLogNotificationsQueryHelper.markSingleMissedCallInCallLogAsRead(context, callUri);
+     MissedCallNotificationCanceller.cancelSingle(context, callUri);
+     DialerUtils.startActivityWithErrorToast(
+         context,
+-        PreCall.getIntent(
+-                context,
+-                new CallIntentBuilder(number, CallInitiationType.Type.MISSED_CALL_NOTIFICATION))
+-            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
++        PreCall.getIntent(context, builder).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+   }
+ 
+   /** Trigger an intent to send an sms from a missed call number. */
+@@ -438,17 +518,30 @@ public class MissedCallNotifier implements Worker<Pair<Integer, String>, Void> {
+             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+   }
+ 
+-  private PendingIntent createCallBackPendingIntent(String number, @NonNull Uri callUri) {
++  private PendingIntent createCallBackPendingIntent(@NonNull NewCall call) {
+     Intent intent = new Intent(context, CallLogNotificationsService.class);
+     intent.setAction(CallLogNotificationsService.ACTION_CALL_BACK_FROM_MISSED_CALL_NOTIFICATION);
+-    intent.putExtra(MissedCallNotificationReceiver.EXTRA_NOTIFICATION_PHONE_NUMBER, number);
+-    intent.setData(callUri);
++    intent.putExtra(MissedCallNotificationReceiver.EXTRA_NOTIFICATION_PHONE_NUMBER, call.number);
++    intent.putExtra(
++        CallLogNotificationsService.EXTRA_PHONE_ACCOUNT_HANDLE, getPhoneAccountHandle(call));
++    intent.putExtra(CallLogNotificationsService.EXTRA_MISSED_CALL_UUID, call.uuid);
++    intent.putExtra(CallLogNotificationsService.EXTRA_MISSED_CALL_ACCOUNT_ID, call.accountId);
++    intent.setData(call.callsUri);
+     // Use FLAG_UPDATE_CURRENT to make sure any previous pending intent is updated with the new
+     // extra.
+     return PendingIntent.getService(context, 0, intent,
+             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+   }
+ 
++  @Nullable
++  private static PhoneAccountHandle getPhoneAccountHandle(@NonNull NewCall call) {
++    if (call.accountComponentName == null || call.accountId == null) {
++      return null;
++    }
++    ComponentName componentName = ComponentName.unflattenFromString(call.accountComponentName);
++    return componentName == null ? null : new PhoneAccountHandle(componentName, call.accountId);
++  }
++
+   private PendingIntent createSendSmsFromNotificationPendingIntent(
+       String number, @NonNull Uri callUri) {
+     Intent intent = new Intent(context, CallLogNotificationsActivity.class);
+diff --git a/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java b/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
+index de22ef735..55f7754d1 100644
+--- a/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
++++ b/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
+@@ -20,6 +20,7 @@ package com.android.dialer.app.calllog;
+ import android.content.Context;
+ import android.content.res.Resources;
+ import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
+ import android.provider.CallLog.Calls;
+ import android.provider.ContactsContract.CommonDataKinds.Phone;
+ import android.telecom.PhoneAccount;
+@@ -145,9 +146,39 @@ public class PhoneCallDetailsHelper {
+         accountLabel = resources.getString(R.string.call_log_via_number, details.viaNumber);
+       }
+     }
+-    if (!TextUtils.isEmpty(accountLabel)) {
++    // For VoIP apps, name the call type next to the app name, for example
++    // "WhatsApp - Video call", so the app and the kind of call are both visible.
++    if (callLogCache.isVoipAccount(details.accountHandle)) {
++      String callType =
++          resources.getString(
++              (details.features & Calls.FEATURES_VIDEO) == Calls.FEATURES_VIDEO
++                  ? R.string.call_log_action_video_call
++                  : R.string.call_log_voip_voice_call);
++      accountLabel =
++          TextUtils.isEmpty(accountLabel)
++              ? callType
++              : resources.getString(
++                  R.string.call_log_voip_account_and_type, accountLabel, callType);
++    }
++    Drawable accountIcon = details.accountIcon;
++    // Setting compound drawables clears and re-attaches callbacks and requests layout each time,
++    // so only do it when the icon actually changes while rows are rebound.
++    if (views.accountIcon != accountIcon) {
++      if (accountIcon != null) {
++        int iconSize = resources.getDimensionPixelSize(R.dimen.call_log_account_icon_size);
++        accountIcon.setBounds(0, 0, iconSize, iconSize);
++        views.callAccountLabel.setCompoundDrawablesRelative(accountIcon, null, null, null);
++        views.callAccountLabel.setCompoundDrawablePadding(
++            resources.getDimensionPixelSize(R.dimen.call_log_account_icon_padding));
++      } else {
++        views.callAccountLabel.setCompoundDrawablesRelative(null, null, null, null);
++        views.callAccountLabel.setCompoundDrawablePadding(0);
++      }
++      views.accountIcon = accountIcon;
++    }
++    if (!TextUtils.isEmpty(accountLabel) || accountIcon != null) {
+       views.callAccountLabel.setVisibility(View.VISIBLE);
+-      views.callAccountLabel.setText(accountLabel);
++      views.callAccountLabel.setText(accountLabel == null ? "" : accountLabel);
+       int color = callLogCache.getAccountColor(details.accountHandle);
+       if (color == PhoneAccount.NO_HIGHLIGHT_COLOR) {
+         int defaultColor = R.color.dialer_secondary_text_color;
+@@ -254,7 +285,11 @@ public class PhoneCallDetailsHelper {
+                 Phone.getTypeLabel(resources, details.numberType, details.numberLabel);
+       }
+     }
+-    if (!TextUtils.isEmpty(details.namePrimary) && TextUtils.isEmpty(numberFormattedLabel)) {
++    if (!TextUtils.isEmpty(details.namePrimary)
++        && TextUtils.isEmpty(numberFormattedLabel)
++        && !TextUtils.isEmpty(details.number)) {
++      // A named VoIP row may have no number; its display number is the "Unknown" placeholder, so
++      // do not repeat that next to the contact name.
+       numberFormattedLabel = details.displayNumber;
+     }
+     return numberFormattedLabel;
+diff --git a/java/com/android/dialer/app/calllog/PhoneCallDetailsViews.java b/java/com/android/dialer/app/calllog/PhoneCallDetailsViews.java
+index 54e07f728..a49ccd3a1 100644
+--- a/java/com/android/dialer/app/calllog/PhoneCallDetailsViews.java
++++ b/java/com/android/dialer/app/calllog/PhoneCallDetailsViews.java
+@@ -17,9 +17,12 @@
+ 
+ package com.android.dialer.app.calllog;
+ 
++import android.graphics.drawable.Drawable;
+ import android.view.View;
+ import android.widget.TextView;
+ 
++import androidx.annotation.Nullable;
++
+ import com.android.dialer.R;
+ import com.android.dialer.calllogutils.CallTypeIconsView;
+ import com.android.dialer.widget.BidiTextView;
+@@ -32,6 +35,8 @@ public final class PhoneCallDetailsViews {
+   public final CallTypeIconsView callTypeIcons;
+   public final TextView callLocationAndDate;
+   public final TextView callAccountLabel;
++  /** Icon currently set on {@link #callAccountLabel}, used to avoid re-setting it on every bind. */
++  @Nullable public Drawable accountIcon;
+ 
+   private PhoneCallDetailsViews(
+       BidiTextView nameView,
+diff --git a/java/com/android/dialer/app/calllog/VoipCallbackActivity.java b/java/com/android/dialer/app/calllog/VoipCallbackActivity.java
+new file mode 100644
+index 000000000..5f4e5834b
+--- /dev/null
++++ b/java/com/android/dialer/app/calllog/VoipCallbackActivity.java
+@@ -0,0 +1,56 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.dialer.app.calllog;
++
++import android.app.Activity;
++import android.net.Uri;
++import android.os.Bundle;
++import android.telecom.TelecomManager;
++import android.widget.Toast;
++
++import com.android.dialer.R;
++
++/**
++ * Hands a transactional VoIP call log entry to Telecom.
++ *
++ * <p>Telecom reads the UUID from the call log row and launches the originating app's {@code
++ * ACTION_CALL_BACK} activity, which is the documented way to return a VoIP call from the system
++ * dialer. Legacy self-managed calls have no UUID and do not use this activity.
++ */
++public final class VoipCallbackActivity extends Activity {
++
++  @Override
++  protected void onCreate(Bundle savedInstanceState) {
++    super.onCreate(savedInstanceState);
++
++    Uri callLogUri = getIntent().getData();
++    if (callLogUri == null) {
++      finish();
++      return;
++    }
++
++    try {
++      TelecomManager telecomManager = getSystemService(TelecomManager.class);
++      if (telecomManager != null) {
++        telecomManager.placeCall(callLogUri, new Bundle());
++      }
++    } catch (SecurityException | IllegalArgumentException e) {
++      Toast.makeText(this, R.string.voip_callback_failed, Toast.LENGTH_SHORT).show();
++    }
++    finish();
++  }
++}
+diff --git a/java/com/android/dialer/app/calllog/WhatsAppCalls.java b/java/com/android/dialer/app/calllog/WhatsAppCalls.java
+new file mode 100644
+index 000000000..f1218a4f3
+--- /dev/null
++++ b/java/com/android/dialer/app/calllog/WhatsAppCalls.java
+@@ -0,0 +1,208 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.dialer.app.calllog;
++
++import android.content.ContentUris;
++import android.content.Context;
++import android.content.Intent;
++import android.database.Cursor;
++import android.net.Uri;
++import android.provider.ContactsContract.Data;
++import android.provider.ContactsContract.PhoneLookup;
++import android.telephony.PhoneNumberUtils;
++import android.text.TextUtils;
++import android.util.Log;
++
++import androidx.annotation.Nullable;
++
++import com.android.dialer.location.GeoUtil;
++import com.android.dialer.phonenumberutil.PhoneNumberHelper;
++
++import java.util.Locale;
++
++/**
++ * Builds the intents that return a call through WhatsApp from the call history.
++ *
++ * <p>WhatsApp has no Telecom integration on this device, so its calls cannot be returned through
++ * Telecom. Two public WhatsApp entry points remain:
++ *
++ * <ul>
++ *   <li>The voice and video call entries WhatsApp adds to Contacts. Viewing one starts the call
++ *       directly; this is how the Contacts app calls through WhatsApp. WhatsApp only adds them
++ *       when it is registered on this phone as the main device, not as a linked companion.
++ *   <li>The {@code wa.me} chat link, which opens the caller's chat so the call is one tap away.
++ * </ul>
++ */
++final class WhatsAppCalls {
++
++  private static final String TAG = "WhatsAppCalls";
++
++  private static final String VOICE_CALL_MIMETYPE =
++      "vnd.android.cursor.item/vnd.com.whatsapp.voip.call";
++  private static final String VIDEO_CALL_MIMETYPE =
++      "vnd.android.cursor.item/vnd.com.whatsapp.video.call";
++  private static final String JID_SUFFIX = "@s.whatsapp.net";
++  private static final String CHAT_LINK = "https://wa.me/";
++
++  private WhatsAppCalls() {}
++
++  /**
++   * Returns an intent that makes WhatsApp call the caller straight away, or null when WhatsApp has
++   * no contact entry for them.
++   */
++  @Nullable
++  static Intent getContactCallIntent(
++      Context context,
++      @Nullable String number,
++      @Nullable String countryIso,
++      @Nullable String name,
++      boolean video) {
++    String mimetype = video ? VIDEO_CALL_MIMETYPE : VOICE_CALL_MIMETYPE;
++    long dataId = -1;
++    String digits = toInternationalDigits(context, number, countryIso);
++    if (digits != null) {
++      dataId = findEntryByJid(context, digits + JID_SUFFIX, mimetype);
++    }
++    if (dataId < 0 && !TextUtils.isEmpty(number) && !PhoneNumberHelper.isUriNumber(number)) {
++      dataId = findEntryByNumber(context, number, mimetype);
++    }
++    if (dataId < 0 && !TextUtils.isEmpty(name)) {
++      dataId = findOnlyEntry(context, mimetype, Data.DISPLAY_NAME + "=?", name);
++    }
++    if (dataId < 0) {
++      return null;
++    }
++    Intent intent = new Intent(Intent.ACTION_VIEW);
++    intent.setDataAndType(ContentUris.withAppendedId(Data.CONTENT_URI, dataId), mimetype);
++    return forWhatsApp(context, intent);
++  }
++
++  /** Returns an intent that opens the caller's WhatsApp chat, or null without a usable number. */
++  @Nullable
++  static Intent getChatIntent(
++      Context context, @Nullable String number, @Nullable String countryIso) {
++    String digits = toInternationalDigits(context, number, countryIso);
++    if (digits == null) {
++      return null;
++    }
++    return forWhatsApp(context, new Intent(Intent.ACTION_VIEW, Uri.parse(CHAT_LINK + digits)));
++  }
++
++  /**
++   * Sends the intent to WhatsApp only. Browsers also handle {@code wa.me} links and some file
++   * managers accept any content URI, so without this the user could get a chooser.
++   */
++  @Nullable
++  private static Intent forWhatsApp(Context context, Intent intent) {
++    intent.setPackage(WhatsAppMissedCallListenerService.WHATSAPP_PACKAGE);
++    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++    return intent.resolveActivity(context.getPackageManager()) == null ? null : intent;
++  }
++
++  /** A jid names one WhatsApp account, so any entry with it is the right one. */
++  private static long findEntryByJid(Context context, String jid, String mimetype) {
++    try (Cursor cursor =
++        context
++            .getContentResolver()
++            .query(
++                Data.CONTENT_URI,
++                new String[] {Data._ID},
++                Data.MIMETYPE + "=? AND " + Data.DATA1 + "=?",
++                new String[] {mimetype, jid},
++                null)) {
++      return cursor != null && cursor.moveToFirst() ? cursor.getLong(0) : -1;
++    } catch (RuntimeException e) {
++      Log.w(TAG, "could not look up the WhatsApp contact entry", e);
++      return -1;
++    }
++  }
++
++  /** Finds the entry through the contact that owns the number, when exactly one contact does. */
++  private static long findEntryByNumber(Context context, String number, String mimetype) {
++    Uri lookupUri = Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number));
++    long contactId = -1;
++    try (Cursor cursor =
++        context
++            .getContentResolver()
++            .query(lookupUri, new String[] {PhoneLookup.CONTACT_ID}, null, null, null)) {
++      if (cursor == null) {
++        return -1;
++      }
++      while (cursor.moveToNext()) {
++        long id = cursor.getLong(0);
++        if (contactId >= 0 && contactId != id) {
++          return -1; // several contacts share the number
++        }
++        contactId = id;
++      }
++    } catch (RuntimeException e) {
++      Log.w(TAG, "could not look up the contact for a WhatsApp call", e);
++      return -1;
++    }
++    if (contactId < 0) {
++      return -1;
++    }
++    return findOnlyEntry(context, mimetype, Data.CONTACT_ID + "=?", String.valueOf(contactId));
++  }
++
++  /** Returns the only entry that matches, or -1 if there is none or the match is ambiguous. */
++  private static long findOnlyEntry(
++      Context context, String mimetype, String selection, String selectionArg) {
++    try (Cursor cursor =
++        context
++            .getContentResolver()
++            .query(
++                Data.CONTENT_URI,
++                new String[] {Data._ID},
++                Data.MIMETYPE + "=? AND " + selection,
++                new String[] {mimetype, selectionArg},
++                null)) {
++      return cursor != null && cursor.getCount() == 1 && cursor.moveToFirst()
++          ? cursor.getLong(0)
++          : -1;
++    } catch (RuntimeException e) {
++      Log.w(TAG, "could not look up the WhatsApp contact entry", e);
++      return -1;
++    }
++  }
++
++  /** Returns the number in international form without the leading '+', or null. */
++  @Nullable
++  private static String toInternationalDigits(
++      Context context, @Nullable String number, @Nullable String countryIso) {
++    if (TextUtils.isEmpty(number) || PhoneNumberHelper.isUriNumber(number)) {
++      return null;
++    }
++    String normalized = PhoneNumberUtils.normalizeNumber(number);
++    String e164;
++    if (normalized.startsWith("+")) {
++      e164 = normalized;
++    } else {
++      String iso =
++          TextUtils.isEmpty(countryIso) ? GeoUtil.getCurrentCountryIso(context) : countryIso;
++      e164 =
++          TextUtils.isEmpty(iso)
++              ? null
++              : PhoneNumberUtils.formatNumberToE164(normalized, iso.toUpperCase(Locale.ROOT));
++    }
++    if (e164 == null || !e164.startsWith("+")) {
++      return null;
++    }
++    String digits = e164.substring(1);
++    return digits.length() >= 7 && TextUtils.isDigitsOnly(digits) ? digits : null;
++  }
++}
+diff --git a/java/com/android/dialer/app/calllog/WhatsAppMissedCallListenerService.java b/java/com/android/dialer/app/calllog/WhatsAppMissedCallListenerService.java
+new file mode 100644
+index 000000000..1ccbc3317
+--- /dev/null
++++ b/java/com/android/dialer/app/calllog/WhatsAppMissedCallListenerService.java
+@@ -0,0 +1,435 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.dialer.app.calllog;
++
++import android.app.Notification;
++import android.app.PendingIntent;
++import android.content.ContentUris;
++import android.content.ContentValues;
++import android.database.Cursor;
++import android.net.Uri;
++import android.os.Bundle;
++import android.provider.CallLog.Calls;
++import android.provider.ContactsContract.CommonDataKinds.Phone;
++import android.service.notification.NotificationListenerService;
++import android.service.notification.StatusBarNotification;
++import android.telephony.PhoneNumberUtils;
++import android.text.TextUtils;
++import android.util.Log;
++
++import androidx.annotation.Nullable;
++
++import java.util.Locale;
++import java.util.Map;
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++
++/**
++ * Captures WhatsApp call notifications and adds them to the system call log.
++ *
++ * <p>WhatsApp does not register a Telecom PhoneAccount on this device, so its calls never reach
++ * Telecom and cannot be logged by the normal call-log path. Its call notifications still contain
++ * the contact name, whether the call was voice or video, and, for missed calls, a "Call back"
++ * action. This service turns those notifications into call-log rows and keeps the callback alive
++ * while the missed-call notification is still present. Once the notification is gone, the row
++ * falls back to opening WhatsApp.
++ */
++public final class WhatsAppMissedCallListenerService extends NotificationListenerService {
++
++  private static final String TAG = "WaMissedCallListener";
++
++  public static final String WHATSAPP_PACKAGE = "com.whatsapp";
++  public static final String WHATSAPP_COMPONENT =
++      "com.whatsapp/com.whatsapp.calling.telecom.SelfManagedConnectionService";
++  public static final String ACCOUNT_ID_PREFIX = "wa-notif:";
++
++  private static final String EXTRA_CALL_TYPE = "android.callType";
++  private static final String EXTRA_CALL_IS_VIDEO = "android.callIsVideo";
++  private static final int CALL_TYPE_INCOMING = 1;
++  private static final int CALL_TYPE_ONGOING = 2;
++  private static final long RINGING_TIMEOUT_MS = 10 * 60 * 1000L;
++
++  private static final Map<String, PendingIntent> callbacks = new ConcurrentHashMap<>();
++
++  private final Map<String, RingingCall> ringingCalls = new ConcurrentHashMap<>();
++  private final Map<String, ActiveCall> activeCalls = new ConcurrentHashMap<>();
++  private final ExecutorService executor = Executors.newSingleThreadExecutor();
++
++  private static final class RingingCall {
++    final String name;
++    final boolean video;
++    final long startTime;
++
++    RingingCall(String name, boolean video, long startTime) {
++      this.name = name;
++      this.video = video;
++      this.startTime = startTime;
++    }
++  }
++
++  private static final class ActiveCall {
++    final long rowId;
++    long startTime;
++    boolean connected;
++
++    ActiveCall(long rowId, long startTime, boolean connected) {
++      this.rowId = rowId;
++      this.startTime = startTime;
++      this.connected = connected;
++    }
++  }
++
++  /** Returns the notification's "Call back" action for a call-log row, if it is still alive. */
++  @Nullable
++  public static PendingIntent getCallback(@Nullable String accountId) {
++    return accountId == null ? null : callbacks.get(accountId);
++  }
++
++  @Override
++  public void onCreate() {
++    super.onCreate();
++  }
++
++  @Override
++  public void onListenerConnected() {
++    super.onListenerConnected();
++    StatusBarNotification[] activeNotifications = getActiveNotifications();
++    if (activeNotifications == null) {
++      return;
++    }
++    for (StatusBarNotification sbn : activeNotifications) {
++      onNotificationPosted(sbn);
++    }
++  }
++
++  @Override
++  public void onNotificationPosted(StatusBarNotification sbn) {
++    if (sbn == null || !WHATSAPP_PACKAGE.equals(sbn.getPackageName())) {
++      return;
++    }
++    submit(
++        () -> {
++          try {
++            handleNotification(sbn);
++          } catch (Throwable t) {
++            Log.w(TAG, "could not handle WhatsApp notification", t);
++          }
++        });
++  }
++
++  @Override
++  public void onNotificationRemoved(StatusBarNotification sbn) {
++    if (sbn == null || !WHATSAPP_PACKAGE.equals(sbn.getPackageName())) {
++      return;
++    }
++    String prefix = ACCOUNT_ID_PREFIX + sbn.getKey() + ":";
++    callbacks.keySet().removeIf(accountId -> accountId.startsWith(prefix));
++    submit(
++        () -> {
++          try {
++            finishActiveCalls(sbn.getKey());
++          } catch (Throwable t) {
++            Log.w(TAG, "could not finish WhatsApp call duration", t);
++          }
++        });
++  }
++
++  @Override
++  public void onDestroy() {
++    executor.shutdownNow();
++    super.onDestroy();
++  }
++
++  private void submit(Runnable runnable) {
++    try {
++      executor.execute(runnable);
++    } catch (RuntimeException e) {
++      Log.w(TAG, "notification listener executor is not running", e);
++    }
++  }
++
++  private void handleNotification(StatusBarNotification sbn) {
++    Notification notification = sbn.getNotification();
++    if (notification == null || notification.extras == null) {
++      return;
++    }
++
++    Bundle extras = notification.extras;
++    int callType = extras.getInt(EXTRA_CALL_TYPE, -1);
++    boolean isGroupSummary = (notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
++    // WhatsApp's ringing notification is a group summary, but its CallStyle extras still carry
++    // the caller and call type. Only incoming summaries are useful; missed-call summaries would
++    // duplicate the real missed-call notification.
++    if (isGroupSummary && callType != CALL_TYPE_INCOMING) {
++      return;
++    }
++    boolean isMissedCall = Notification.CATEGORY_MISSED_CALL.equals(notification.category);
++    if (!isMissedCall
++        && callType != CALL_TYPE_INCOMING
++        && callType != CALL_TYPE_ONGOING
++        && !Notification.CATEGORY_CALL.equals(notification.category)) {
++      return;
++    }
++
++    CharSequence title = extras.getCharSequence(Notification.EXTRA_TITLE);
++    CharSequence text = extras.getCharSequence(Notification.EXTRA_TEXT);
++    String name = title == null ? "" : title.toString().trim();
++    String body = text == null ? "" : text.toString().trim();
++    String lowerBody = body.toLowerCase(Locale.ROOT);
++    boolean isVideo =
++        extras.getBoolean(EXTRA_CALL_IS_VIDEO, false)
++            || extras.getBoolean("video_call", false)
++            || lowerBody.contains("video");
++
++    if (TextUtils.isEmpty(name) || "WhatsApp".equalsIgnoreCase(name)) {
++      return;
++    }
++
++    long when = notification.when != 0 ? notification.when : sbn.getPostTime();
++    String identity = identityOf(name, sbn);
++
++    if (callType == CALL_TYPE_INCOMING) {
++      ringingCalls.put(identity, new RingingCall(name, isVideo, when));
++      return;
++    }
++
++    if (callType == CALL_TYPE_ONGOING) {
++      RingingCall ringing = takeRingingCall(identity, name);
++      boolean isIncoming =
++          ringing != null && System.currentTimeMillis() - ringing.startTime <= RINGING_TIMEOUT_MS;
++      long startTime = ringing != null ? ringing.startTime : when;
++      insertCall(
++          sbn,
++          name,
++          startTime,
++          isIncoming ? Calls.INCOMING_TYPE : Calls.OUTGOING_TYPE,
++          isVideo || (ringing != null && ringing.video),
++          false,
++          lowerBody.contains("ongoing"),
++          when);
++      return;
++    }
++
++    if (!isMissedCall) {
++      return;
++    }
++
++    ringingCalls.remove(identity);
++    // Remember the "Call back" action before the duplicate check in insertCall: after Dialer's
++    // process restarts, onListenerConnected replays the still-posted notification and this is how
++    // the already-logged row gets its callback back.
++    PendingIntent callBack = findCallBackAction(notification);
++    if (callBack != null) {
++      callbacks.put(ACCOUNT_ID_PREFIX + sbn.getKey() + ":" + when, callBack);
++    }
++    insertCall(sbn, name, when, Calls.MISSED_TYPE, isVideo, true, false, when);
++  }
++
++  /**
++   * Returns the "Call back" action of a WhatsApp missed-call notification. WhatsApp marks it as a
++   * call action; older versions only label it, so fall back to the first action with "call" in
++   * its title.
++   */
++  @Nullable
++  private static PendingIntent findCallBackAction(Notification notification) {
++    if (notification.actions == null) {
++      return null;
++    }
++    for (Notification.Action action : notification.actions) {
++      if (action != null
++          && action.actionIntent != null
++          && action.getSemanticAction() == Notification.Action.SEMANTIC_ACTION_CALL) {
++        return action.actionIntent;
++      }
++    }
++    for (Notification.Action action : notification.actions) {
++      if (action != null
++          && action.actionIntent != null
++          && action.title != null
++          && action.title.toString().toLowerCase(Locale.ROOT).contains("call")) {
++        return action.actionIntent;
++      }
++    }
++    return null;
++  }
++
++  private void insertCall(
++      StatusBarNotification sbn,
++      String name,
++      long date,
++      int type,
++      boolean isVideo,
++      boolean isNew,
++      boolean connected,
++      long when) {
++    if (type == Calls.INCOMING_TYPE || type == Calls.OUTGOING_TYPE) {
++      ActiveCall active = activeCalls.get(sbn.getKey());
++      if (active != null) {
++        // WhatsApp reposts the ongoing-call notification when the call connects, with a newer
++        // timestamp. Keep the first row but start talk time at the connected update.
++        if (connected && !active.connected) {
++          active.startTime = when;
++          active.connected = true;
++        }
++        return;
++      }
++    }
++
++    String accountId = ACCOUNT_ID_PREFIX + sbn.getKey() + ":" + when;
++    if (hasCallLogRow(accountId)) {
++      return;
++    }
++
++    int features = 0;
++    if (isVideo) {
++      features |= Calls.FEATURES_VIDEO;
++    }
++    if (sbn.getNotification().extras.getBoolean("isGroupCall")) {
++      features |= Calls.FEATURES_GROUP_CALL;
++    }
++
++    ContentValues values = new ContentValues();
++    values.put(Calls.NUMBER, resolveNumber(name));
++    values.put(Calls.CACHED_NAME, name);
++    values.put(Calls.DATE, date);
++    values.put(Calls.TYPE, type);
++    values.put(Calls.NEW, isNew ? 1 : 0);
++    values.put(Calls.IS_READ, isNew ? 0 : 1);
++    values.put(Calls.NUMBER_PRESENTATION, Calls.PRESENTATION_ALLOWED);
++    values.put(Calls.POST_DIAL_DIGITS, "");
++    values.put(Calls.PHONE_ACCOUNT_COMPONENT_NAME, WHATSAPP_COMPONENT);
++    values.put(Calls.PHONE_ACCOUNT_ID, accountId);
++    values.put(Calls.FEATURES, features);
++    values.put(Calls.DURATION, 0);
++
++    try {
++      Uri inserted = getContentResolver().insert(Calls.CONTENT_URI, values);
++      if (inserted != null && (type == Calls.INCOMING_TYPE || type == Calls.OUTGOING_TYPE)) {
++        // The row date is when the call started ringing (or was placed), but talk time starts when
++        // the call connects. Use the connected-call notification's timestamp for duration.
++        activeCalls.put(
++            sbn.getKey(), new ActiveCall(ContentUris.parseId(inserted), when, connected));
++      }
++      if (isNew) {
++        updateMissedCallNotification();
++      }
++    } catch (RuntimeException e) {
++      Log.w(TAG, "could not add WhatsApp call to the call log", e);
++    }
++  }
++
++  /** Matches the ringing notification to its ongoing notification, falling back to the name. */
++  @Nullable
++  private RingingCall takeRingingCall(String identity, String name) {
++    RingingCall ringing = ringingCalls.remove(identity);
++    if (ringing != null) {
++      return ringing;
++    }
++    for (Map.Entry<String, RingingCall> entry : ringingCalls.entrySet()) {
++      if (entry.getValue().name.equals(name)) {
++        ringingCalls.remove(entry.getKey());
++        return entry.getValue();
++      }
++    }
++    return null;
++  }
++
++  private void finishActiveCalls(String notificationKey) {
++    ActiveCall call = activeCalls.remove(notificationKey);
++    if (call == null) {
++      return;
++    }
++    long durationSeconds = Math.max(0, (System.currentTimeMillis() - call.startTime) / 1000);
++    ContentValues values = new ContentValues();
++    values.put(Calls.DURATION, durationSeconds);
++    try {
++      getContentResolver()
++          .update(ContentUris.withAppendedId(Calls.CONTENT_URI, call.rowId), values, null, null);
++    } catch (RuntimeException e) {
++      Log.w(TAG, "could not update WhatsApp call duration", e);
++    }
++  }
++
++  private void updateMissedCallNotification() {
++    try {
++      MissedCallNotifier.getInstance(this)
++          .updateMissedCallNotification(
++              CallLogNotificationsService.UNKNOWN_MISSED_CALL_COUNT, null);
++    } catch (Throwable t) {
++      Log.w(TAG, "could not update the missed-call notification", t);
++    }
++  }
++
++  private static String identityOf(String name, StatusBarNotification sbn) {
++    String shortcutId = sbn.getNotification().getShortcutId();
++    return name + "|" + (shortcutId == null ? "" : shortcutId);
++  }
++
++  /**
++   * Returns the contact's number only when the name maps to exactly one number. A call
++   * notification does not contain the number, so guessing between multiple numbers would be worse
++   * than leaving it empty.
++   */
++  private String resolveNumber(String name) {
++    String[] projection = {Phone.NUMBER, Phone.NORMALIZED_NUMBER};
++    String selection = Phone.DISPLAY_NAME + "=?";
++    try (Cursor cursor =
++        getContentResolver()
++            .query(Phone.CONTENT_URI, projection, selection, new String[] {name}, null)) {
++      if (cursor == null) {
++        return "";
++      }
++      String found = null;
++      while (cursor.moveToNext()) {
++        String number = cursor.getString(1);
++        if (TextUtils.isEmpty(number)) {
++          number = cursor.getString(0);
++        }
++        String normalized = PhoneNumberUtils.normalizeNumber(number);
++        if (TextUtils.isEmpty(normalized)) {
++          continue;
++        }
++        if (found == null) {
++          found = normalized;
++        } else if (!found.equals(normalized)) {
++          return "";
++        }
++      }
++      return found == null ? "" : found;
++    } catch (SecurityException e) {
++      Log.w(TAG, "No permission to look up the WhatsApp contact number", e);
++      return "";
++    }
++  }
++
++  private boolean hasCallLogRow(String accountId) {
++    try (Cursor cursor =
++        getContentResolver()
++            .query(
++                Calls.CONTENT_URI,
++                new String[] {Calls._ID},
++                Calls.PHONE_ACCOUNT_COMPONENT_NAME + "=? AND " + Calls.PHONE_ACCOUNT_ID + "=?",
++                new String[] {WHATSAPP_COMPONENT, accountId},
++                null)) {
++      return cursor != null && cursor.moveToFirst();
++    } catch (RuntimeException e) {
++      Log.w(TAG, "Could not check for an existing WhatsApp call", e);
++      return false;
++    }
++  }
++}
+diff --git a/java/com/android/dialer/app/calllog/calllogcache/CallLogCache.java b/java/com/android/dialer/app/calllog/calllogcache/CallLogCache.java
+index 8e2b4c6d7..19e13d227 100644
+--- a/java/com/android/dialer/app/calllog/calllogcache/CallLogCache.java
++++ b/java/com/android/dialer/app/calllog/calllogcache/CallLogCache.java
+@@ -18,6 +18,8 @@
+ package com.android.dialer.app.calllog.calllogcache;
+ 
+ import android.content.Context;
++import android.content.pm.PackageManager;
++import android.graphics.drawable.Drawable;
+ import android.telecom.PhoneAccountHandle;
+ import android.text.TextUtils;
+ import android.util.ArrayMap;
+@@ -53,7 +55,9 @@ public class CallLogCache {
+   private int videoAvailability;
+   private final Map<PhoneAccountHandle, String> phoneAccountLabelCache = new ArrayMap<>();
+   private final Map<PhoneAccountHandle, Integer> phoneAccountColorCache = new ArrayMap<>();
++  private final Map<PhoneAccountHandle, Drawable> phoneAccountIconCache = new ArrayMap<>();
+   private final Map<PhoneAccountHandle, Boolean> phoneAccountCallWithNoteCache = new ArrayMap<>();
++  private final Map<PhoneAccountHandle, Boolean> phoneAccountVoipCache = new ArrayMap<>();
+ 
+   public CallLogCache(Context context) {
+     this.context = context;
+@@ -62,7 +66,9 @@ public class CallLogCache {
+   public synchronized void reset() {
+     phoneAccountLabelCache.clear();
+     phoneAccountColorCache.clear();
++    phoneAccountIconCache.clear();
+     phoneAccountCallWithNoteCache.clear();
++    phoneAccountVoipCache.clear();
+     hasCheckedForVideoAvailability = false;
+     videoAvailability = 0;
+   }
+@@ -113,6 +119,50 @@ public class CallLogCache {
+     }
+   }
+ 
++  /** Extract the originating app's icon for a VoIP account. */
++  @Nullable
++  public Drawable getAccountIcon(@Nullable PhoneAccountHandle accountHandle) {
++    if (!isVoipAccount(accountHandle)) {
++      return null;
++    }
++    synchronized (this) {
++      if (phoneAccountIconCache.containsKey(accountHandle)) {
++        return phoneAccountIconCache.get(accountHandle);
++      }
++    }
++    // Load the icon without holding the cache lock: PackageManager can be slow and the UI thread
++    // reads this cache while binding rows.
++    Drawable icon = null;
++    try {
++      icon =
++          context
++              .getPackageManager()
++              .getApplicationIcon(accountHandle.getComponentName().getPackageName());
++    } catch (PackageManager.NameNotFoundException e) {
++      // The app was uninstalled; fall back to the account label without an icon.
++    }
++    synchronized (this) {
++      if (!phoneAccountIconCache.containsKey(accountHandle)) {
++        phoneAccountIconCache.put(accountHandle, icon);
++        return icon;
++      }
++      return phoneAccountIconCache.get(accountHandle);
++    }
++  }
++
++  /** Returns true if the account belongs to a VoIP app rather than the telephony stack. */
++  public synchronized boolean isVoipAccount(PhoneAccountHandle accountHandle) {
++    if (accountHandle == null) {
++      return false;
++    }
++    if (phoneAccountVoipCache.containsKey(accountHandle)) {
++      return phoneAccountVoipCache.get(accountHandle);
++    }
++    boolean isVoip = PhoneAccountUtils.isVoipAccount(context, accountHandle);
++    phoneAccountVoipCache.put(accountHandle, isVoip);
++    return isVoip;
++  }
++
+   /**
+    * Determines if the PhoneAccount supports specifying a call subject (i.e. calling with a note)
+    * for outgoing calls.
+diff --git a/java/com/android/dialer/app/res/values/dimens.xml b/java/com/android/dialer/app/res/values/dimens.xml
+index 22730fd49..6c625eade 100644
+--- a/java/com/android/dialer/app/res/values/dimens.xml
++++ b/java/com/android/dialer/app/res/values/dimens.xml
+@@ -28,6 +28,8 @@
+   <dimen name="call_log_start_margin">8dp</dimen>
+   <dimen name="call_log_name_margin_bottom">2dp</dimen>
+   <dimen name="call_log_call_account_margin_bottom">2dp</dimen>
++  <dimen name="call_log_account_icon_size">16dp</dimen>
++  <dimen name="call_log_account_icon_padding">4dp</dimen>
+   <dimen name="call_log_vertical_padding">8dp</dimen>
+   <dimen name="call_log_list_item_info_margin_start">16dp</dimen>
+ 
+diff --git a/java/com/android/dialer/app/res/values/strings.xml b/java/com/android/dialer/app/res/values/strings.xml
+index 7800d41c5..1cc78c983 100644
+--- a/java/com/android/dialer/app/res/values/strings.xml
++++ b/java/com/android/dialer/app/res/values/strings.xml
+@@ -242,6 +242,17 @@
+   <!-- Message displayed when there is no application available to handle voice search. [CHAR LIMIT=NONE] -->
+   <string name="voice_search_not_available">Voice search not available</string>
+ 
++  <!-- Message shown when tapping a VoIP call log entry while the originating app is still starting. [CHAR LIMIT=NONE] -->
++  <string name="voip_app_not_ready">%1$s is starting, try again</string>
++  <string name="voip_call_open_app">Return this call in %1$s</string>
++  <string name="voip_callback_failed">Couldn\'t return this call</string>
++
++  <!-- Notification access prompt shown the first time the dialer opens. [CHAR LIMIT=NONE] -->
++  <string name="notification_access_prompt_title">Show WhatsApp calls in your call history</string>
++  <string name="notification_access_prompt_message">To add WhatsApp calls to your call history, allow Phone to access notifications. Phone only reads WhatsApp call notifications for this.</string>
++  <string name="notification_access_prompt_allow">Allow</string>
++  <string name="notification_access_prompt_not_now">Not now</string>
++
+   <!-- Hint displayed in dialer search box when there is no query that is currently typed.
+        [CHAR LIMIT=30] -->
+   <string name="dialer_hint_find_contact">Search contacts</string>
+@@ -294,6 +305,11 @@
+        [CHAR LIMIT=30] -->
+   <string name="call_log_action_video_call">Video call</string>
+ 
++  <!-- Call type shown after a VoIP app's name in the call log, e.g. "WhatsApp - Voice call". -->
++  <string name="call_log_voip_voice_call">Voice call</string>
++  <!-- Separator between a VoIP app's name and the call type in the call log. -->
++  <string name="call_log_voip_account_and_type"><xliff:g example="WhatsApp" id="phoneAccount">%1$s</xliff:g> - <xliff:g example="Video call" id="callType">%2$s</xliff:g></string>
++
+   <!-- Button text for a button displayed underneath an entry in the call log, which opens up a
+        messaging app to send a SMS to the number represented by the call log entry.
+        [CHAR LIMIT=30] -->
+diff --git a/java/com/android/dialer/calllog/datasources/systemcalllog/SystemCallLogDataSource.java b/java/com/android/dialer/calllog/datasources/systemcalllog/SystemCallLogDataSource.java
+index b0ba21b0c..bb6d61e0d 100644
+--- a/java/com/android/dialer/calllog/datasources/systemcalllog/SystemCallLogDataSource.java
++++ b/java/com/android/dialer/calllog/datasources/systemcalllog/SystemCallLogDataSource.java
+@@ -22,6 +22,7 @@ import android.content.ContentValues;
+ import android.content.Context;
+ import android.content.SharedPreferences;
+ import android.database.Cursor;
++import android.net.Uri;
+ import android.provider.CallLog;
+ import android.provider.CallLog.Calls;
+ import android.provider.VoicemailContract;
+@@ -39,12 +40,14 @@ import com.android.dialer.calllog.database.contract.AnnotatedCallLogContract.Ann
+ import com.android.dialer.calllog.datasources.CallLogDataSource;
+ import com.android.dialer.calllog.datasources.CallLogMutations;
+ import com.android.dialer.calllog.observer.MarkDirtyObserver;
++import com.android.dialer.calllogutils.PhoneAccountUtils;
+ import com.android.dialer.common.Assert;
+ import com.android.dialer.common.LogUtil;
+ import com.android.dialer.common.concurrent.Annotations.BackgroundExecutor;
+ import com.android.dialer.inject.ApplicationContext;
+ import com.android.dialer.phonenumberproto.DialerPhoneNumberUtil;
+ import com.android.dialer.storage.Unencrypted;
++import com.android.dialer.telecom.TelecomUtil;
+ import com.android.dialer.util.PermissionsUtil;
+ 
+ import com.google.common.collect.Iterables;
+@@ -70,6 +73,15 @@ public class SystemCallLogDataSource implements CallLogDataSource {
+ 
+   private static final String PREF_LAST_TIMESTAMP_PROCESSED = "systemCallLogLastTimestampProcessed";
+ 
++  /**
++   * System call log URI that includes both voicemail and VoIP (transactional) rows. The provider
++   * hides rows with a non-null UUID unless {@link Calls#INCLUDE_VOIP_CALLS_PARAM_KEY} is set.
++   */
++  private static final Uri CALL_LOG_URI =
++      Calls.CONTENT_URI_WITH_VOICEMAIL.buildUpon()
++          .appendQueryParameter(Calls.INCLUDE_VOIP_CALLS_PARAM_KEY, "true")
++          .build();
++
+   private final Context appContext;
+   private final ListeningExecutorService backgroundExecutorService;
+   private final MarkDirtyObserver markDirtyObserver;
+@@ -109,7 +121,7 @@ public class SystemCallLogDataSource implements CallLogDataSource {
+     // change is made to the system call log.
+     appContext
+         .getContentResolver()
+-        .registerContentObserver(CallLog.Calls.CONTENT_URI_WITH_VOICEMAIL, true, markDirtyObserver);
++        .registerContentObserver(CALL_LOG_URI, true, markDirtyObserver);
+     isCallLogContentObserverRegistered = true;
+ 
+     if (!PermissionsUtil.hasAddVoicemailPermissions(appContext)) {
+@@ -235,7 +247,7 @@ public class SystemCallLogDataSource implements CallLogDataSource {
+         appContext
+             .getContentResolver()
+             .query(
+-                Calls.CONTENT_URI_WITH_VOICEMAIL,
++                CALL_LOG_URI,
+                 getProjection(),
+                 Calls.LAST_MODIFIED + " > ? AND " + Voicemails.DELETED + " = 0",
+                 new String[] {String.valueOf(previousTimestampProcessed)},
+@@ -306,6 +318,18 @@ public class SystemCallLogDataSource implements CallLogDataSource {
+         int features = cursor.getInt(featuresColumn);
+         String postDialDigits = cursor.getString(postDialDigitsColumn);
+ 
++        // VoIP apps can write an international number without the leading '+'. Restore it before
++        // the annotated call log parses or formats the number, so this UI matches the legacy one.
++        if (!TextUtils.isEmpty(numberAsStr)
++            && !numberAsStr.startsWith("+")
++            && PhoneNumberUtils.isGlobalPhoneNumber("+" + numberAsStr)
++            && PhoneAccountUtils.isVoipAccount(
++                appContext,
++                TelecomUtil.composePhoneAccountHandle(
++                    phoneAccountComponentName, phoneAccountId))) {
++          numberAsStr = "+" + numberAsStr;
++        }
++
+         ContentValues contentValues = new ContentValues();
+         contentValues.put(AnnotatedCallLog.TIMESTAMP, date);
+ 
+@@ -445,7 +469,7 @@ public class SystemCallLogDataSource implements CallLogDataSource {
+           appContext
+               .getContentResolver()
+               .query(
+-                  Calls.CONTENT_URI_WITH_VOICEMAIL,
++                  CALL_LOG_URI,
+                   new String[] {Calls._ID},
+                   whereClause,
+                   whereArgs,
+diff --git a/java/com/android/dialer/calllogutils/PhoneAccountUtils.java b/java/com/android/dialer/calllogutils/PhoneAccountUtils.java
+index 4fbff2bb8..d98e943e0 100644
+--- a/java/com/android/dialer/calllogutils/PhoneAccountUtils.java
++++ b/java/com/android/dialer/calllogutils/PhoneAccountUtils.java
+@@ -17,6 +17,7 @@
+ package com.android.dialer.calllogutils;
+ 
+ import android.content.Context;
++import android.content.pm.PackageManager;
+ import android.telecom.PhoneAccount;
+ import android.telecom.PhoneAccountHandle;
+ 
+@@ -35,6 +36,20 @@ public class PhoneAccountUtils {
+     if (account != null && account.getLabel() != null) {
+       return account.getLabel().toString();
+     }
++    // Before a VoIP app has registered its PhoneAccount (for example after a reboot), fall back
++    // to the app's own name so its calls stay distinguishable in the call log.
++    if (accountHandle != null
++        && !"com.android.phone".equals(accountHandle.getComponentName().getPackageName())) {
++      try {
++        PackageManager packageManager = context.getPackageManager();
++        String packageName = accountHandle.getComponentName().getPackageName();
++        return packageManager
++            .getApplicationLabel(packageManager.getApplicationInfo(packageName, 0))
++            .toString();
++      } catch (PackageManager.NameNotFoundException e) {
++        // The app is not installed; no label to show.
++      }
++    }
+     return null;
+   }
+ 
+@@ -47,6 +62,26 @@ public class PhoneAccountUtils {
+     return account == null ? PhoneAccount.NO_HIGHLIGHT_COLOR : account.getHighlightColor();
+   }
+ 
++  /**
++   * Returns true if the given account belongs to a VoIP app rather than the telephony stack.
++   *
++   * <p>If the account is not registered yet (for example while the app is still starting after
++   * boot), any non-telephony component in a call log row is treated as a VoIP/SIP account.
++   */
++  public static boolean isVoipAccount(
++      Context context, @Nullable PhoneAccountHandle accountHandle) {
++    if (accountHandle == null) {
++      return false;
++    }
++    final PhoneAccount account = getAccountOrNull(context, accountHandle);
++    if (account != null) {
++      return account.hasCapabilities(
++          PhoneAccount.CAPABILITY_SELF_MANAGED
++              | PhoneAccount.CAPABILITY_SUPPORTS_TRANSACTIONAL_OPERATIONS);
++    }
++    return !"com.android.phone".equals(accountHandle.getComponentName().getPackageName());
++  }
++
+   /**
+    * Determine whether a phone account supports call subjects.
+    *
+@@ -66,9 +101,19 @@ public class PhoneAccountUtils {
+   @Nullable
+   private static PhoneAccount getAccountOrNull(
+       Context context, @Nullable PhoneAccountHandle accountHandle) {
++    if (accountHandle == null) {
++      return null;
++    }
++    final PhoneAccount account = TelecomUtil.getPhoneAccount(context, accountHandle);
++    // Self-managed accounts (e.g. WhatsApp, Signal) are not returned by
++    // getCallCapablePhoneAccounts(), but we still want to show their label so VoIP calls are
++    // distinguishable from SIM calls in the call log.
++    if (account != null && account.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)) {
++      return account;
++    }
+     if (TelecomUtil.getCallCapablePhoneAccounts(context).size() <= 1) {
+       return null;
+     }
+-    return TelecomUtil.getPhoneAccount(context, accountHandle);
++    return account;
+   }
+ }
+diff --git a/java/com/android/dialer/calllogutils/PhoneCallDetails.java b/java/com/android/dialer/calllogutils/PhoneCallDetails.java
+index e321f040f..3d6de0115 100644
+--- a/java/com/android/dialer/calllogutils/PhoneCallDetails.java
++++ b/java/com/android/dialer/calllogutils/PhoneCallDetails.java
+@@ -18,6 +18,7 @@ package com.android.dialer.calllogutils;
+ 
+ import android.content.Context;
+ import android.content.res.Resources;
++import android.graphics.drawable.Drawable;
+ import android.net.Uri;
+ import android.provider.CallLog;
+ import android.provider.CallLog.Calls;
+@@ -134,6 +135,8 @@ public class PhoneCallDetails {
+   public CharSequence callDescription;
+   public String accountComponentName;
+   public String accountId;
++  // The originating VoIP app's icon, shown next to its account label.
++  public Drawable accountIcon;
+   public ContactInfo cachedContactInfo;
+   public int voicemailId;
+   public int previousGroup;
+diff --git a/java/com/android/dialer/database/CallLogQueryHandler.java b/java/com/android/dialer/database/CallLogQueryHandler.java
+index 99125ca97..3c035f2d3 100644
+--- a/java/com/android/dialer/database/CallLogQueryHandler.java
++++ b/java/com/android/dialer/database/CallLogQueryHandler.java
+@@ -246,7 +246,10 @@ public class CallLogQueryHandler extends NoNullCursorAsyncQueryHandler {
+     startQuery(
+         QUERY_MISSED_CALLS_UNREAD_COUNT_TOKEN,
+         null,
+-        Calls.CONTENT_URI,
++        Calls.CONTENT_URI
++            .buildUpon()
++            .appendQueryParameter(Calls.INCLUDE_VOIP_CALLS_PARAM_KEY, "true")
++            .build(),
+         new String[] {Calls._ID},
+         getUnreadMissedCallsQuery(),
+         null,
+@@ -292,10 +295,11 @@ public class CallLogQueryHandler extends NoNullCursorAsyncQueryHandler {
+ 
+   /** @return Query string to get all unread missed calls. */
+   private String getUnreadMissedCallsQuery() {
+-    return Calls.IS_READ
++    return "("
++        + Calls.IS_READ
+         + " = 0 OR "
+         + Calls.IS_READ
+-        + " IS NULL"
++        + " IS NULL)"
+         + " AND "
+         + Calls.TYPE
+         + " = "
+diff --git a/java/com/android/dialer/main/impl/MainActivity.java b/java/com/android/dialer/main/impl/MainActivity.java
+index 380995b39..aa9e9f968 100644
+--- a/java/com/android/dialer/main/impl/MainActivity.java
++++ b/java/com/android/dialer/main/impl/MainActivity.java
+@@ -17,13 +17,20 @@
+ 
+ package com.android.dialer.main.impl;
+ 
++import android.content.ActivityNotFoundException;
++import android.content.ComponentName;
+ import android.content.Intent;
++import android.content.SharedPreferences;
++import android.content.pm.PackageManager;
+ import android.os.Bundle;
++import android.provider.Settings;
+ 
+ import androidx.annotation.NonNull;
++import androidx.appcompat.app.AlertDialog;
+ import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+ 
+ import com.android.dialer.R;
++import com.android.dialer.app.calllog.WhatsAppMissedCallListenerService;
+ import com.android.dialer.blockreportspam.ShowBlockReportSpamDialogReceiver;
+ import com.android.dialer.common.LogUtil;
+ import com.android.dialer.main.MainActivityPeer;
+@@ -35,7 +42,11 @@ import com.android.dialer.util.TransactionSafeActivity;
+ public class MainActivity extends TransactionSafeActivity
+     implements MainActivityPeer.PeerSupplier {
+ 
++  private static final String NOTIFICATION_ACCESS_PREFERENCES = "notification_access";
++  private static final String KEY_WHATSAPP_PROMPT_SHOWN = "whatsapp_missed_calls_prompt_shown";
++
+   private MainActivityPeer activePeer;
++  private boolean showingNotificationAccessPrompt;
+ 
+   /**
+    * {@link android.content.BroadcastReceiver} that shows a dialog to block a number and/or report
+@@ -77,6 +88,78 @@ public class MainActivity extends TransactionSafeActivity
+     LocalBroadcastManager.getInstance(this)
+         .registerReceiver(
+             showBlockReportSpamDialogReceiver, ShowBlockReportSpamDialogReceiver.getIntentFilter());
++
++    maybeShowNotificationAccessPrompt();
++  }
++
++  /**
++   * Asks once for notification access so WhatsApp missed calls can be added to the call history.
++   *
++   * <p>Notification access is a special access, not a runtime permission, so the prompt opens the
++   * system notification-access screen for the listener component.
++   */
++  private void maybeShowNotificationAccessPrompt() {
++    if (showingNotificationAccessPrompt || isFinishing() || !isWhatsAppInstalled()) {
++      return;
++    }
++    if (isNotificationListenerEnabled()) {
++      return;
++    }
++
++    SharedPreferences preferences =
++        getSharedPreferences(NOTIFICATION_ACCESS_PREFERENCES, MODE_PRIVATE);
++    if (preferences.getBoolean(KEY_WHATSAPP_PROMPT_SHOWN, false)) {
++      return;
++    }
++    preferences.edit().putBoolean(KEY_WHATSAPP_PROMPT_SHOWN, true).apply();
++
++    showingNotificationAccessPrompt = true;
++    new AlertDialog.Builder(this)
++        .setTitle(R.string.notification_access_prompt_title)
++        .setMessage(R.string.notification_access_prompt_message)
++        .setPositiveButton(
++            R.string.notification_access_prompt_allow,
++            (dialog, which) -> openNotificationAccessSettings())
++        .setNegativeButton(R.string.notification_access_prompt_not_now, null)
++        .setOnDismissListener(dialog -> showingNotificationAccessPrompt = false)
++        .show();
++  }
++
++  private boolean isWhatsAppInstalled() {
++    try {
++      getPackageManager()
++          .getPackageInfo(WhatsAppMissedCallListenerService.WHATSAPP_PACKAGE, 0);
++      return true;
++    } catch (PackageManager.NameNotFoundException e) {
++      return false;
++    }
++  }
++
++  private boolean isNotificationListenerEnabled() {
++    String listeners =
++        Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
++    ComponentName component =
++        new ComponentName(this, WhatsAppMissedCallListenerService.class);
++    return listeners != null && listeners.contains(component.flattenToString());
++  }
++
++  private void openNotificationAccessSettings() {
++    ComponentName component =
++        new ComponentName(this, WhatsAppMissedCallListenerService.class);
++    Intent detailIntent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS);
++    detailIntent.putExtra(
++        Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString());
++    try {
++      startActivity(detailIntent);
++    } catch (ActivityNotFoundException e) {
++      try {
++        startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
++      } catch (ActivityNotFoundException ignored) {
++        LogUtil.w(
++            "MainActivity.openNotificationAccessSettings",
++            "no notification access settings activity");
++      }
++    }
+   }
+ 
+   @Override
+diff --git a/java/com/android/dialer/phonenumbercache/CallLogQuery.java b/java/com/android/dialer/phonenumbercache/CallLogQuery.java
+index a183870f4..f513ebb4b 100644
+--- a/java/com/android/dialer/phonenumbercache/CallLogQuery.java
++++ b/java/com/android/dialer/phonenumbercache/CallLogQuery.java
+@@ -49,6 +49,8 @@ public final class CallLogQuery {
+   public static final int CACHED_PHOTO_URI = 22;
+   public static final int POST_DIAL_DIGITS = 23;
+   public static final int VIA_NUMBER = 24;
++  public static final int PREFERRED_DISPLAY_NAME = 25;
++  public static final int UUID = 26;
+ 
+   private static final String[] PROJECTION =
+       new String[] {
+@@ -77,6 +79,8 @@ public final class CallLogQuery {
+         Calls.CACHED_PHOTO_URI, // 22
+         CallLog.Calls.POST_DIAL_DIGITS, // 23
+         CallLog.Calls.VIA_NUMBER, // 24
++        CallLog.Calls.PREFERRED_DISPLAY_NAME, // 25
++        CallLog.Calls.UUID, // 26
+       };
+ 
+   @NonNull
+diff --git a/java/com/android/dialer/phonenumbercache/ContactInfoHelper.java b/java/com/android/dialer/phonenumbercache/ContactInfoHelper.java
+index f6e3b7a2a..a9143f726 100644
+--- a/java/com/android/dialer/phonenumbercache/ContactInfoHelper.java
++++ b/java/com/android/dialer/phonenumbercache/ContactInfoHelper.java
+@@ -176,6 +176,12 @@ public class ContactInfoHelper {
+     ContactInfo info = new ContactInfo();
+     info.lookupUri = UriUtils.parseUriOrNull(c.getString(CallLogQuery.CACHED_LOOKUP_URI));
+     info.name = c.getString(CallLogQuery.CACHED_NAME);
++    if (TextUtils.isEmpty(info.name)) {
++      // Telecom populates the preferred display name from the caller's display name.  This is
++      // the only name available for self-managed (VoIP) calls, so use it when there is no
++      // cached contact name.
++      info.name = c.getString(CallLogQuery.PREFERRED_DISPLAY_NAME);
++    }
+     info.type = c.getInt(CallLogQuery.CACHED_NUMBER_TYPE);
+     info.label = c.getString(CallLogQuery.CACHED_NUMBER_LABEL);
+     String matchedNumber = c.getString(CallLogQuery.CACHED_MATCHED_NUMBER);
+diff --git a/java/com/android/dialer/telecom/TelecomUtil.java b/java/com/android/dialer/telecom/TelecomUtil.java
+index 70f82d151..affc73946 100644
+--- a/java/com/android/dialer/telecom/TelecomUtil.java
++++ b/java/com/android/dialer/telecom/TelecomUtil.java
+@@ -274,9 +274,16 @@ public abstract class TelecomUtil {
+   }
+ 
+   public static Uri getCallLogUri(Context context) {
+-    return hasReadWriteVoicemailPermissions(context)
+-        ? Calls.CONTENT_URI_WITH_VOICEMAIL
+-        : Calls.CONTENT_URI;
++    Uri callLogUri =
++        hasReadWriteVoicemailPermissions(context)
++            ? Calls.CONTENT_URI_WITH_VOICEMAIL
++            : Calls.CONTENT_URI;
++    // Include VoIP (transactional) call log rows. The provider hides rows with a non-null UUID
++    // unless this parameter is set.
++    return callLogUri
++        .buildUpon()
++        .appendQueryParameter(Calls.INCLUDE_VOIP_CALLS_PARAM_KEY, "true")
++        .build();
+   }
+ 
+   public static boolean hasReadWriteVoicemailPermissions(Context context) {

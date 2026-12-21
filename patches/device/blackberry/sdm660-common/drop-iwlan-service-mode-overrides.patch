@@ -1,0 +1,56 @@
+diff --git a/manifest.xml b/manifest.xml
+index c2e217f..0f45012 100755
+--- a/manifest.xml
++++ b/manifest.xml
+@@ -333,16 +333,6 @@
+             <instance>default</instance>
+         </interface>
+     </hal>
+-    <hal format="hidl">
+-        <name>vendor.qti.hardware.data.iwlan</name>
+-        <transport>hwbinder</transport>
+-        <version>1.0</version>
+-        <interface>
+-            <name>IIWlan</name>
+-            <instance>slot1</instance>
+-            <instance>slot2</instance>
+-        </interface>
+-    </hal>
+     <hal format="hidl">
+         <name>vendor.qti.hardware.data.latency</name>
+         <transport>hwbinder</transport>
+diff --git a/overlay/Sdm660FrameworksOverlay/res/values/config.xml b/overlay/Sdm660FrameworksOverlay/res/values/config.xml
+index c922a98..3bac660 100644
+--- a/overlay/Sdm660FrameworksOverlay/res/values/config.xml
++++ b/overlay/Sdm660FrameworksOverlay/res/values/config.xml
+@@ -226,17 +226,6 @@
+         <item>com.google.android.gms/com.google.android.gms.nearby.discovery.service.DiscoveryService</item>
+     </string-array>
+ 
+-    <string name="config_wlan_data_service_package" translatable="false">vendor.qti.iwlan</string>
+-    <!--
+-         Leave the WLAN network service unset. The vendor IWLAN network service accepts
+-         requestNetworkRegistrationInfo() but never calls back, so ServiceStateTracker's poll
+-         never finishes and the published ServiceState stays POWER_OFF: mobile data is then
+-         never allowed, unless Wi-Fi has brought IWLAN up. IWLAN runs in legacy mode here, so
+-         the framework does not need this service; without it the WLAN request completes at
+-         once and the poll drains.
+-    -->
+-    <string name="config_qualified_networks_service_package" translatable="false">vendor.qti.iwlan</string>
+-
+     <!-- The KEY2 has hardware navigation keys, so there is no home handle for
+          Circle to Search and no assistant entry point. Disable the gesture and
+          the search entry points the framework enables by default. -->
+diff --git a/vendor.prop b/vendor.prop
+index 93ccfd0..5201094 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -230,8 +230,6 @@ persist.vendor.radio.procedure_bytes=SKIP
+ persist.vendor.radio.data_con_rprt=1
+ persist.vendor.radio.data_ltd_sys_ind=1
+ vendor.rild.libpath=/vendor/lib64/libril-qc-qmi-1.so
+-# The BlackBerry modem supports modem-controlled IWLAN, not the AP-assisted capability API.
+-ro.telephony.iwlan_operation_mode=legacy
+ 
+ # RIL
+ vendor.service.qti.ims.enabled=1

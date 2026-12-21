@@ -47,4 +47,10 @@
     <!-- Use fourteen notification volume steps -->
     <integer name="config_audio_notif_vol_steps">14</integer>
 
+    <!-- Do not hold a screen wake lock in car or desk dock mode. The 30-second
+         screen timeout must apply while charging, including when the phone is
+         mounted in a car. -->
+    <integer name="config_carDockKeepsScreenOn">0</integer>
+    <integer name="config_deskDockKeepsScreenOn">0</integer>
+
 </resources>

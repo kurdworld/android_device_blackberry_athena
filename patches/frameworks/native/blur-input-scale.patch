@@ -1,0 +1,18 @@
+diff --git a/libs/renderengine/skia/filters/BlurFilter.h b/libs/renderengine/skia/filters/BlurFilter.h
+index 74b83a08e9..83267006b5 100644
+--- a/libs/renderengine/skia/filters/BlurFilter.h
++++ b/libs/renderengine/skia/filters/BlurFilter.h
+@@ -32,8 +32,11 @@ namespace skia {
+ 
+ class BlurFilter {
+ public:
+-    // Downsample FBO to improve performance
+-    static constexpr float kInputScale = 0.25f;
++    // Downsample FBO to improve performance. The KEY2's Adreno 512 is too slow for the stock
++    // 0.25 scale when the full-screen recents blur animates, so blur at half the linear
++    // resolution. The blur radius is scaled by the same factor and drawBlurRegion() upscales by
++    // kInverseInputScale, so the visible blur strength is unchanged.
++    static constexpr float kInputScale = 0.125f;
+     // Downsample scale factor used to improve performance
+     static constexpr float kInverseInputScale = 1.0f / kInputScale;
+ 

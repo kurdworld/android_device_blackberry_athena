@@ -1,0 +1,23 @@
+--- a/services/core/java/com/android/server/power/PowerManagerService.java
++++ b/services/core/java/com/android/server/power/PowerManagerService.java
+@@ -1874,8 +1874,20 @@
+     @VisibleForTesting
+     @GuardedBy("mLock")
+     void handleSettingsChangedLocked() {
++        final float previousButtonBrightness = mButtonBrightness;
+         updateSettingsLocked();
+         updatePowerStateLocked();
++
++        // Give the brightness slider immediate feedback even when the navigation
++        // keys are configured to light only on keypress. The normal power-state
++        // update leaves them dark in that mode, so preview the new fixed level
++        // here and let the usual timeout policy take over on the next event.
++        if (mButtonsLight != null && mButtonBrightness != previousButtonBrightness
++                && !mProximityPositive
++                && getGlobalWakefulnessLocked() != WAKEFULNESS_ASLEEP) {
++            mButtonsLight.setBrightness(isValidButtonBrightness(mButtonBrightness)
++                    ? mButtonBrightness : BRIGHTNESS_OFF_FLOAT);
++        }
+     }
+ 
+     @GuardedBy("mLock")

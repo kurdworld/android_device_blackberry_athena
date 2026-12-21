@@ -1,28 +1,42 @@
-Keyboard touchpad and scrolling: the KEY2 keyboard touch surface is handled as a touchpad, not as taps on the screen.
-
-diff --git a/services/inputflinger/reader/EventHub.cpp b/services/inputflinger/reader/EventHub.cpp
-index ca79fc5..3d9368d 100644
---- a/services/inputflinger/reader/EventHub.cpp
-+++ b/services/inputflinger/reader/EventHub.cpp
-@@ -1690,6 +1690,16 @@ bool EventHub::setKeyboardLayoutOverlay(RawDeviceId deviceId,
-     if (device == nullptr || device->keyMap.keyCharacterMap == nullptr) {
-         return false;
-     }
+diff --git a/services/inputflinger/include/InputReaderBase.h b/services/inputflinger/include/InputReaderBase.h
+index 4ec1fd5225..2fdeab5a6b 100644
+--- a/services/inputflinger/include/InputReaderBase.h
++++ b/services/inputflinger/include/InputReaderBase.h
+@@ -30,6 +30,7 @@
+ #include <utils/Errors.h>
+ #include <utils/RefBase.h>
+ 
++#include <cstdint>
+ #include <map>
+ #include <optional>
+ #include <set>
+@@ -47,6 +48,14 @@
+ 
+ namespace android {
+ 
++// One-finger navigation gestures detected on a built-in keyboard touchpad.
++// Values must match KeyGestureController's TOUCHPAD_ONE_FINGER_GESTURE_* constants.
++enum TouchpadOneFingerGesture : int32_t {
++    TOUCHPAD_ONE_FINGER_GESTURE_BACK = 1,
++    TOUCHPAD_ONE_FINGER_GESTURE_HOME = 2,
++    TOUCHPAD_ONE_FINGER_GESTURE_RECENTS = 3,
++};
 +
-+    // The built-in stmpe keypad has a complete key character map of its own (with Alt and Sym
-+    // layers). An overlay replaces whole keys, which would drop those layers.
-+    if (device->identifier.name.find("stmpe") != std::string::npos &&
-+        device->identifier.name.find("keypad") != std::string::npos) {
-+        ALOGW("EventHub: Skipping layout overlay for %s - using its own character map",
-+              device->identifier.name.c_str());
-+        return false;
-+    }
+ // Represents the overrides to the .idc properties for an input device. Typically, this is used for
+ // virtual input devices which do not have any physical .idc file.
+ struct InputDeviceConfigurationOverride {
+@@ -495,6 +504,9 @@ public:
+     /* Notifies the policy that the user has performed a three-finger touchpad tap. */
+     virtual void notifyTouchpadThreeFingerTap() = 0;
+ 
++    /* Notifies the policy that the user performed a one-finger edge gesture on the touchpad. */
++    virtual void notifyTouchpadOneFingerGesture(TouchpadOneFingerGesture gesture) = 0;
 +
-     if (map == nullptr) {
-         device->keyMap.keyCharacterMap->clearLayoutOverlay();
-         return true;
+     /* Gets the keyboard layout for a particular input device. */
+     virtual std::shared_ptr<KeyCharacterMap> getKeyboardLayoutOverlay(
+             const InputDeviceIdentifier& identifier,
 diff --git a/services/inputflinger/reader/mapper/TouchInputMapper.cpp b/services/inputflinger/reader/mapper/TouchInputMapper.cpp
-index ad51928..b73b77e 100644
+index ad51928fd2..3dffff36aa 100644
 --- a/services/inputflinger/reader/mapper/TouchInputMapper.cpp
 +++ b/services/inputflinger/reader/mapper/TouchInputMapper.cpp
 @@ -430,6 +430,8 @@ TouchInputMapper::Parameters::DeviceType TouchInputMapper::computeDeviceType(
@@ -45,8 +59,170 @@ index ad51928..b73b77e 100644
      } else if (mParameters.deviceType == Parameters::DeviceType::TOUCH_NAVIGATION) {
          mSource = AINPUT_SOURCE_TOUCH_NAVIGATION | AINPUT_SOURCE_TOUCHPAD;
          mDeviceMode = DeviceMode::NAVIGATION;
+@@ -1839,14 +1845,161 @@ static bool updateMovedPointers(const PropertiesArray& inProperties, CoordsArray
+     return changed;
+ }
+ 
++void TouchInputMapper::updateTouchpadOneFingerGesture(nsecs_t when,
++                                                      const BitSet32& currentIdBits) {
++    // One-finger swipes are normally scrolling, so navigation gestures only start at the
++    // physical edges of the keyboard touchpad:
++    //   - swipe inward from the left or right edge -> Back
++    //   - swipe up from the bottom edge -> Home
++    //   - swipe up from the bottom edge and pause -> Recent apps
++    // Raw axes are used so the direction stays correct when the display is rotated.
++    constexpr float EDGE_SIZE = 40.0f;            // ~1.9 mm at 21 units per mm
++    constexpr float MIN_SWIPE_DISTANCE = 110.0f;  // ~5.2 mm
++    constexpr float MAX_PERPENDICULAR_DRIFT = 140.0f;  // ~6.7 mm
++    constexpr nsecs_t HOLD_TIMEOUT = 250000000LL;      // 250 ms
++
++    if (mTouchpadOneFingerGestureSwallowUntilUp) {
++        // The rest of a recognized gesture is discarded so the app cannot turn it into a fling.
++        return;
++    }
++
++    if (!mConfig.touchpadSystemGesturesEnabled) {
++        mTouchpadOneFingerGestureActive = false;
++        mTouchpadOneFingerGestureHomeCandidate = false;
++        mTouchpadOneFingerGestureSuppressedUntilUp = false;
++        return;
++    }
++
++    const int32_t currentCount = currentIdBits.count();
++
++    // A second finger means this is a multi-finger gesture, not a one-finger edge swipe. Do not
++    // let the remaining finger start a new gesture when the other fingers lift.
++    if (currentCount > 1) {
++        mTouchpadOneFingerGestureActive = false;
++        mTouchpadOneFingerGestureHomeCandidate = false;
++        mTouchpadOneFingerGestureSuppressedUntilUp = true;
++        return;
++    }
++
++    if (currentCount == 0) {
++        if (mTouchpadOneFingerGestureActive) {
++            mTouchpadOneFingerGestureActive = false;
++            if (mTouchpadOneFingerGestureHomeCandidate) {
++                const float dx = mTouchpadOneFingerGestureLastX -
++                        mTouchpadOneFingerGestureStartX;
++                const float dy = mTouchpadOneFingerGestureStartY -
++                        mTouchpadOneFingerGestureLastY;  // positive when swiping up
++                if (dy >= MIN_SWIPE_DISTANCE && std::abs(dx) <= MAX_PERPENDICULAR_DRIFT) {
++                    // A pause before lifting means the user wants the recents screen, matching
++                    // the "swipe up and hold" touchpad gesture.
++                    const bool held = (when - mTouchpadOneFingerGestureLastMoveTime) >=
++                            HOLD_TIMEOUT;
++                    getPolicy()->notifyTouchpadOneFingerGesture(
++                            held ? TOUCHPAD_ONE_FINGER_GESTURE_RECENTS
++                                 : TOUCHPAD_ONE_FINGER_GESTURE_HOME);
++                    mTouchpadOneFingerGestureCancelPending = true;
++                }
++            }
++            mTouchpadOneFingerGestureHomeCandidate = false;
++        }
++        mTouchpadOneFingerGestureSuppressedUntilUp = false;
++        return;
++    }
++
++    // currentCount == 1
++    if (mTouchpadOneFingerGestureSuppressedUntilUp) {
++        return;
++    }
++
++    BitSet32 ids = currentIdBits;
++    const uint32_t id = ids.clearFirstMarkedBit();
++    const RawPointerData::Pointer& pointer = mCurrentRawState.rawPointerData.pointerForId(id);
++    const float x = pointer.x;
++    const float y = pointer.y;
++
++    if (!mTouchpadOneFingerGestureActive) {
++        mTouchpadOneFingerGestureActive = true;
++        mTouchpadOneFingerGestureHomeCandidate = false;
++        mTouchpadOneFingerGestureLastMoveTime = when;
++        mTouchpadOneFingerGestureStartX = x;
++        mTouchpadOneFingerGestureStartY = y;
++        mTouchpadOneFingerGestureLastX = x;
++        mTouchpadOneFingerGestureLastY = y;
++        return;
++    }
++
++    if (std::abs(x - mTouchpadOneFingerGestureLastX) >= 2.0f ||
++        std::abs(y - mTouchpadOneFingerGestureLastY) >= 2.0f) {
++        mTouchpadOneFingerGestureLastMoveTime = when;
++    }
++    mTouchpadOneFingerGestureLastX = x;
++    mTouchpadOneFingerGestureLastY = y;
++
++    const float dx = x - mTouchpadOneFingerGestureStartX;
++    const float dy = mTouchpadOneFingerGestureStartY - y;  // positive when swiping up
++    const float minX = mRawPointerAxes.x.minValue;
++    const float maxX = mRawPointerAxes.x.maxValue;
++    const float maxY = mRawPointerAxes.y.maxValue;
++
++    // Back: swipe inward from the left or right physical edge.
++    if (std::abs(dy) <= MAX_PERPENDICULAR_DRIFT) {
++        const bool fromLeftEdge = mTouchpadOneFingerGestureStartX <= minX + EDGE_SIZE &&
++                dx >= MIN_SWIPE_DISTANCE;
++        const bool fromRightEdge = mTouchpadOneFingerGestureStartX >= maxX - EDGE_SIZE &&
++                dx <= -MIN_SWIPE_DISTANCE;
++        if (fromLeftEdge || fromRightEdge) {
++            getPolicy()->notifyTouchpadOneFingerGesture(TOUCHPAD_ONE_FINGER_GESTURE_BACK);
++            mTouchpadOneFingerGestureCancelPending = true;
++            mTouchpadOneFingerGestureActive = false;
++            mTouchpadOneFingerGestureHomeCandidate = false;
++            return;
++        }
++    }
++
++    // Home/Recents: a swipe up that starts at the bottom physical edge. The exact action is
++    // decided when the finger lifts, using the pause before the lift.
++    if (mTouchpadOneFingerGestureStartY >= maxY - EDGE_SIZE &&
++        dy >= MIN_SWIPE_DISTANCE && std::abs(dx) <= MAX_PERPENDICULAR_DRIFT) {
++        mTouchpadOneFingerGestureHomeCandidate = true;
++    }
++}
++
+ std::list<NotifyArgs> TouchInputMapper::dispatchTouches(nsecs_t when, nsecs_t readTime,
+                                                         uint32_t policyFlags) {
+     std::list<NotifyArgs> out;
+     BitSet32 currentIdBits = mCurrentCookedState.cookedPointerData.touchingIdBits;
+     BitSet32 lastIdBits = mLastCookedState.cookedPointerData.touchingIdBits;
++    if (mParameters.deviceType == Parameters::DeviceType::TOUCH_PAD) {
++        updateTouchpadOneFingerGesture(when, currentIdBits);
++    }
+     int32_t metaState = getContext()->getGlobalMetaState();
+     int32_t buttonState = mCurrentCookedState.buttonState;
+ 
++    if (mParameters.deviceType == Parameters::DeviceType::TOUCH_PAD) {
++        if (mTouchpadOneFingerGestureCancelPending) {
++            mTouchpadOneFingerGestureCancelPending = false;
++            if (!lastIdBits.isEmpty()) {
++                out.push_back(dispatchMotion(
++                        when, readTime, policyFlags, resolveDisplayId(),
++                        AMOTION_EVENT_ACTION_CANCEL, /*actionButton=*/0, /*flags=*/0, metaState,
++                        buttonState,
++                        mLastCookedState.cookedPointerData.pointerProperties,
++                        mLastCookedState.cookedPointerData.pointerCoords,
++                        mLastCookedState.cookedPointerData.idToIndex, lastIdBits, -1));
++            }
++            if (!currentIdBits.isEmpty()) {
++                mTouchpadOneFingerGestureSwallowUntilUp = true;
++            }
++            return out;
++        }
++        if (mTouchpadOneFingerGestureSwallowUntilUp) {
++            if (currentIdBits.isEmpty()) {
++                mTouchpadOneFingerGestureSwallowUntilUp = false;
++            }
++            return out;
++        }
++    }
++
+     if (currentIdBits == lastIdBits) {
+         if (!currentIdBits.isEmpty()) {
+             // No pointer id changes so this is a move event.
 diff --git a/services/inputflinger/reader/mapper/TouchInputMapper.h b/services/inputflinger/reader/mapper/TouchInputMapper.h
-index 3fc7f5e..2b84d15 100644
+index 3fc7f5e195..14c2987fad 100644
 --- a/services/inputflinger/reader/mapper/TouchInputMapper.h
 +++ b/services/inputflinger/reader/mapper/TouchInputMapper.h
 @@ -221,6 +221,7 @@ protected:
@@ -57,3 +233,67 @@ index 3fc7f5e..2b84d15 100644
              TOUCH_NAVIGATION,
              POINTER,
  
+@@ -367,6 +368,18 @@ protected:
+     // True if the current cooked pointer data was modified due to the state of an external stylus.
+     bool mCurrentStreamModifiedByExternalStylus{false};
+ 
++    // State for one-finger edge gestures on the keyboard touchpad.
++    bool mTouchpadOneFingerGestureActive{false};
++    bool mTouchpadOneFingerGestureHomeCandidate{false};
++    bool mTouchpadOneFingerGestureSuppressedUntilUp{false};
++    bool mTouchpadOneFingerGestureCancelPending{false};
++    bool mTouchpadOneFingerGestureSwallowUntilUp{false};
++    nsecs_t mTouchpadOneFingerGestureLastMoveTime{0};
++    float mTouchpadOneFingerGestureStartX{0};
++    float mTouchpadOneFingerGestureStartY{0};
++    float mTouchpadOneFingerGestureLastX{0};
++    float mTouchpadOneFingerGestureLastY{0};
++
+     // True if we sent a HOVER_ENTER event.
+     bool mSentHoverEnter{false};
+ 
+@@ -514,6 +527,7 @@ private:
+ 
+     [[nodiscard]] std::list<NotifyArgs> dispatchTouches(nsecs_t when, nsecs_t readTime,
+                                                         uint32_t policyFlags);
++    void updateTouchpadOneFingerGesture(nsecs_t when, const BitSet32& currentIdBits);
+     [[nodiscard]] std::list<NotifyArgs> dispatchHoverExit(nsecs_t when, nsecs_t readTime,
+                                                           uint32_t policyFlags);
+     [[nodiscard]] std::list<NotifyArgs> dispatchHoverEnterAndMove(nsecs_t when, nsecs_t readTime,
+diff --git a/services/inputflinger/tests/FakeInputReaderPolicy.cpp b/services/inputflinger/tests/FakeInputReaderPolicy.cpp
+index 72a402f390..7ca740e557 100644
+--- a/services/inputflinger/tests/FakeInputReaderPolicy.cpp
++++ b/services/inputflinger/tests/FakeInputReaderPolicy.cpp
+@@ -282,6 +282,8 @@ void FakeInputReaderPolicy::notifyTouchpadThreeFingerTap() {
+     mTouchpadThreeFingerTapNotified.notify_all();
+ }
+ 
++void FakeInputReaderPolicy::notifyTouchpadOneFingerGesture(TouchpadOneFingerGesture) {}
++
+ std::shared_ptr<KeyCharacterMap> FakeInputReaderPolicy::getKeyboardLayoutOverlay(
+         const InputDeviceIdentifier&, const std::optional<KeyboardLayoutInfo>) {
+     return nullptr;
+diff --git a/services/inputflinger/tests/FakeInputReaderPolicy.h b/services/inputflinger/tests/FakeInputReaderPolicy.h
+index c975730693..133a468d73 100644
+--- a/services/inputflinger/tests/FakeInputReaderPolicy.h
++++ b/services/inputflinger/tests/FakeInputReaderPolicy.h
+@@ -94,6 +94,7 @@ private:
+                                      DeviceId deviceId) override;
+     void notifyTouchpadGestureInfo(GestureType type, DeviceId deviceId) override;
+     void notifyTouchpadThreeFingerTap() override;
++    void notifyTouchpadOneFingerGesture(TouchpadOneFingerGesture) override;
+     std::shared_ptr<KeyCharacterMap> getKeyboardLayoutOverlay(
+             const InputDeviceIdentifier&, const std::optional<KeyboardLayoutInfo>) override;
+     std::string getDeviceAlias(const InputDeviceIdentifier&) override;
+diff --git a/services/inputflinger/tests/fuzzers/MapperHelpers.h b/services/inputflinger/tests/fuzzers/MapperHelpers.h
+index 5c585d4bfb..8f1501c90e 100644
+--- a/services/inputflinger/tests/fuzzers/MapperHelpers.h
++++ b/services/inputflinger/tests/fuzzers/MapperHelpers.h
+@@ -334,6 +334,7 @@ public:
+                                      DeviceId deviceId) override {}
+     void notifyTouchpadGestureInfo(GestureType type, DeviceId deviceId) override {}
+     void notifyTouchpadThreeFingerTap() override {}
++    void notifyTouchpadOneFingerGesture(TouchpadOneFingerGesture) override {}
+     std::shared_ptr<KeyCharacterMap> getKeyboardLayoutOverlay(
+             const InputDeviceIdentifier& identifier,
+             const std::optional<KeyboardLayoutInfo> layoutInfo) override {

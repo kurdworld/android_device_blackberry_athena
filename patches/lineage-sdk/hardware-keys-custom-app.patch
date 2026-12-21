@@ -1,5 +1,5 @@
 diff --git a/sdk/src/java/lineageos/providers/LineageSettings.java b/sdk/src/java/lineageos/providers/LineageSettings.java
-index 215cc7a2..ecab82db 100644
+index 215cc7a..de71d15 100644
 --- a/sdk/src/java/lineageos/providers/LineageSettings.java
 +++ b/sdk/src/java/lineageos/providers/LineageSettings.java
 @@ -374,7 +374,10 @@ public final class LineageSettings {
@@ -7,7 +7,7 @@ index 215cc7a2..ecab82db 100644
  
      private static final Validator sHardwareKeyActionvalidator =
 -            new InclusiveIntegerRangeValidator(0, 14);
-+            new InclusiveIntegerRangeValidator(0, 15);
++            new InclusiveIntegerRangeValidator(0, 21);
 +
 +    private static final Validator sBlackBerryKeyActionValidator =
 +            new InclusiveIntegerRangeValidator(0, 4);
@@ -170,7 +170,7 @@ index 215cc7a2..ecab82db 100644
              VALIDATORS.put(APP_SWITCH_WAKE_SCREEN, APP_SWITCH_WAKE_SCREEN_VALIDATOR);
 diff --git a/sdk/src/java/org/lineageos/internal/util/BlackBerryKeys.java b/sdk/src/java/org/lineageos/internal/util/BlackBerryKeys.java
 new file mode 100644
-index 00000000..ad468332
+index 0000000..ad46833
 --- /dev/null
 +++ b/sdk/src/java/org/lineageos/internal/util/BlackBerryKeys.java
 @@ -0,0 +1,207 @@
@@ -382,16 +382,22 @@ index 00000000..ad468332
 +    }
 +}
 diff --git a/sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java b/sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java
-index 6ccd834f..138c4fca 100644
+index 6ccd834..ad42f5f 100644
 --- a/sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java
 +++ b/sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java
-@@ -29,10 +29,11 @@ public class DeviceKeysConstants {
+@@ -29,10 +29,17 @@ public class DeviceKeysConstants {
          PLAY_PAUSE_MUSIC,
          SCREENSHOT,
          PARTIAL_SCREENSHOT,
 -        CYCLE_RINGER_MODE;
 +        CYCLE_RINGER_MODE,
-+        LAUNCH_APP;
++        LAUNCH_APP,
++        HOME,
++        VOLUME_UP,
++        VOLUME_DOWN,
++        BRIGHTNESS_UP,
++        BRIGHTNESS_DOWN,
++        OPEN_NOTIFICATIONS;
  
          public static Action fromIntSafe(int id) {
 -            if (id < NOTHING.ordinal() || id > Action.values().length) {

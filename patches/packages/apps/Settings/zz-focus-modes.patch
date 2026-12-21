@@ -1,0 +1,147 @@
+diff --git a/res/values-en-rAU/strings.xml b/res/values-en-rAU/strings.xml
+index 5492b8f..647db77 100644
+--- a/res/values-en-rAU/strings.xml
++++ b/res/values-en-rAU/strings.xml
+@@ -3830,7 +3830,7 @@
+     <string name="spatial_audio_multi_toggle_head_tracking_on" msgid="4156440073634867249">"Head tracking"</string>
+     <string name="zen_mode_settings_schedules_summary" msgid="2047688589286811617">"{count,plural, =0{None}=1{1 schedule set}other{# schedules set}}"</string>
+     <string name="zen_mode_settings_title" msgid="682676757791334259">"Do Not Disturb"</string>
+-    <string name="zen_modes_list_title" msgid="4796033710444068729">"Modes"</string>
++    <string name="zen_modes_list_title" msgid="4796033710444068729">"Focus Mode"</string>
+     <string name="zen_modes_list_intro" msgid="1879511587535247228">"Minimise distractions and take control of your attention with modes for sleep, work, driving and everything in between"</string>
+     <string name="zen_modes_add_mode" msgid="5926457160307593664">"Create your own mode"</string>
+     <string name="zen_mode_settings_summary" msgid="6040862775514495191">"Only get notified by important people and apps"</string>
+diff --git a/res/values-en-rCA/strings.xml b/res/values-en-rCA/strings.xml
+index aa4dc22..d58c470 100644
+--- a/res/values-en-rCA/strings.xml
++++ b/res/values-en-rCA/strings.xml
+@@ -3830,7 +3830,7 @@
+     <string name="spatial_audio_multi_toggle_head_tracking_on" msgid="4156440073634867249">"Head Tracking"</string>
+     <string name="zen_mode_settings_schedules_summary" msgid="2047688589286811617">"{count,plural, =0{None}=1{1 schedule set}other{# schedules set}}"</string>
+     <string name="zen_mode_settings_title" msgid="682676757791334259">"Do Not Disturb"</string>
+-    <string name="zen_modes_list_title" msgid="4796033710444068729">"Modes"</string>
++    <string name="zen_modes_list_title" msgid="4796033710444068729">"Focus Mode"</string>
+     <string name="zen_modes_list_intro" msgid="1879511587535247228">"Minimize distractions and take control of your attention with modes for sleep, work, driving, and everything in between"</string>
+     <string name="zen_modes_add_mode" msgid="5926457160307593664">"Create your own mode"</string>
+     <string name="zen_mode_settings_summary" msgid="6040862775514495191">"Only get notified by important people and apps"</string>
+diff --git a/res/values-en-rGB/strings.xml b/res/values-en-rGB/strings.xml
+index 54561ce..006aa42 100644
+--- a/res/values-en-rGB/strings.xml
++++ b/res/values-en-rGB/strings.xml
+@@ -3830,7 +3830,7 @@
+     <string name="spatial_audio_multi_toggle_head_tracking_on" msgid="4156440073634867249">"Head tracking"</string>
+     <string name="zen_mode_settings_schedules_summary" msgid="2047688589286811617">"{count,plural, =0{None}=1{1 schedule set}other{# schedules set}}"</string>
+     <string name="zen_mode_settings_title" msgid="682676757791334259">"Do Not Disturb"</string>
+-    <string name="zen_modes_list_title" msgid="4796033710444068729">"Modes"</string>
++    <string name="zen_modes_list_title" msgid="4796033710444068729">"Focus Mode"</string>
+     <string name="zen_modes_list_intro" msgid="1879511587535247228">"Minimise distractions and take control of your attention with modes for sleep, work, driving and everything in between"</string>
+     <string name="zen_modes_add_mode" msgid="5926457160307593664">"Create your own mode"</string>
+     <string name="zen_mode_settings_summary" msgid="6040862775514495191">"Only get notified by important people and apps"</string>
+diff --git a/res/values-en-rIN/strings.xml b/res/values-en-rIN/strings.xml
+index f412cb6..6263352 100644
+--- a/res/values-en-rIN/strings.xml
++++ b/res/values-en-rIN/strings.xml
+@@ -3830,7 +3830,7 @@
+     <string name="spatial_audio_multi_toggle_head_tracking_on" msgid="4156440073634867249">"Head tracking"</string>
+     <string name="zen_mode_settings_schedules_summary" msgid="2047688589286811617">"{count,plural, =0{None}=1{1 schedule set}other{# schedules set}}"</string>
+     <string name="zen_mode_settings_title" msgid="682676757791334259">"Do Not Disturb"</string>
+-    <string name="zen_modes_list_title" msgid="4796033710444068729">"Modes"</string>
++    <string name="zen_modes_list_title" msgid="4796033710444068729">"Focus Mode"</string>
+     <string name="zen_modes_list_intro" msgid="1879511587535247228">"Minimise distractions and take control of your attention with modes for sleep, work, driving and everything in between"</string>
+     <string name="zen_modes_add_mode" msgid="5926457160307593664">"Create your own mode"</string>
+     <string name="zen_mode_settings_summary" msgid="6040862775514495191">"Only get notified by important people and apps"</string>
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 9f387e9..ba852b6 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -9233,7 +9233,7 @@
+     <string name="zen_mode_settings_title">Do Not Disturb</string>
+ 
+     <!-- Zen Modes: Title for the Modes option and associated settings page. [CHAR LIMIT=50]-->
+-    <string name="zen_modes_list_title">Modes</string>
++    <string name="zen_modes_list_title">Focus Mode</string>
+ 
+     <!-- Zen Modes: Intro text describing the feature. [CHAR LIMIT=NONE]-->
+     <string name="zen_modes_list_intro">Minimize distractions and take control of your attention with modes for sleep, work, driving, and everything in between</string>
+diff --git a/src/com/android/settings/homepage/FocusModesHomepageEntry.java b/src/com/android/settings/homepage/FocusModesHomepageEntry.java
+new file mode 100644
+index 0000000..c9724b2
+--- /dev/null
++++ b/src/com/android/settings/homepage/FocusModesHomepageEntry.java
+@@ -0,0 +1,58 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settings.homepage;
++
++import androidx.annotation.Nullable;
++import androidx.preference.Preference;
++import androidx.preference.PreferenceGroup;
++import androidx.preference.PreferenceScreen;
++
++/**
++ * Moves the Focus Mode row (formerly Modes) on the Settings home page to directly below
++ * Sound &amp; vibration.
++ *
++ * <p>The move is done in code because the athena homepage-redesign patch owns
++ * top_level_settings*.xml.
++ */
++final class FocusModesHomepageEntry {
++
++    private static final String KEY_MODES = "top_level_priority_modes";
++    private static final String KEY_SOUND = "top_level_sound";
++
++    private FocusModesHomepageEntry() {}
++
++    /** Puts the Modes row in Sound &amp; vibration's group, right after it. */
++    static void moveBelowSound(@Nullable PreferenceScreen screen) {
++        if (screen == null) {
++            return;
++        }
++        final Preference modes = screen.findPreference(KEY_MODES);
++        final Preference sound = screen.findPreference(KEY_SOUND);
++        if (modes == null || sound == null) {
++            return;
++        }
++        final PreferenceGroup from = modes.getParent();
++        final PreferenceGroup to = sound.getParent();
++        if (from == null || to == null) {
++            return;
++        }
++        // Re-add even within the same group: a group keeps its list sorted on insertion only.
++        from.removePreference(modes);
++        modes.setOrder(sound.getOrder() + 1);
++        to.addPreference(modes);
++    }
++}
+diff --git a/src/com/android/settings/homepage/TopLevelSettings.java b/src/com/android/settings/homepage/TopLevelSettings.java
+index 8bf9a1a..205289c 100644
+--- a/src/com/android/settings/homepage/TopLevelSettings.java
++++ b/src/com/android/settings/homepage/TopLevelSettings.java
+@@ -377,6 +377,13 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
+                 .getBoolean(R.bool.config_force_rounded_icon_TopLevelSettings);
+     }
+ 
++    @Override
++    protected void displayResourceTilesToScreen(PreferenceScreen screen) {
++        // Runs right after the XML is inflated, before the controllers bind their rows.
++        FocusModesHomepageEntry.moveBelowSound(screen);
++        super.displayResourceTilesToScreen(screen);
++    }
++
+     @Override
+     protected RecyclerView.Adapter onCreateAdapter(PreferenceScreen preferenceScreen) {
+         if (mIsEmbeddingActivityEnabled && (getActivity() instanceof SettingsHomepageActivity)) {

@@ -1,0 +1,185 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
+index 2d6145d17d76..7fcb929a01fc 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt
+@@ -23,6 +23,7 @@ import android.content.res.Resources
+ import android.os.Trace
+ import android.service.quicksettings.Tile.STATE_ACTIVE
+ import android.service.quicksettings.Tile.STATE_INACTIVE
++import android.service.quicksettings.Tile.STATE_UNAVAILABLE
+ import androidx.annotation.VisibleForTesting
+ import androidx.compose.animation.animateColorAsState
+ import androidx.compose.animation.core.animateDpAsState
+@@ -56,6 +57,7 @@ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.geometry.Size
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.Shape
++import androidx.compose.ui.graphics.luminance
+ import androidx.compose.ui.platform.LocalConfiguration
+ import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.platform.LocalResources
+@@ -169,7 +171,7 @@ fun ContentScope.Tile(
+                 tile.state.collect { value = it.toIconProvider() }
+             }
+ 
+-        val colors = TileDefaults.getColorForState(uiState, iconOnly)
++        val colors = TileDefaults.getColorForState(uiState, iconOnly, tile.spec)
+         val hapticsViewModel: TileHapticsViewModel =
+             rememberViewModel(traceName = "TileHapticsViewModel") {
+                 tileHapticsViewModelFactory.create(tile)
+@@ -517,6 +519,94 @@ data class TileColors(
+     val icon: Color,
+ )
+ 
++private data class TileIconPalette(
++    val onLight: Color,
++    val onDark: Color,
++)
++
++/**
++ * Icon colours taken from the Material 3 expressive palette used by the Settings homepage. Settings
++ * paints a tone-30 glyph on a pastel tone-80/90 circle. QS has no circle, so the glyph is drawn
++ * directly on the tile: tone 50 on light surfaces (tone 30 reads as near-black there) and the
++ * pastel tone 80 on dark surfaces.
++ */
++private object TileIconPalettes {
++    val blueVariant = TileIconPalette(onLight = Color(0xFF0081A8), onDark = Color(0xFF67D4FF))
++    val blue = TileIconPalette(onLight = Color(0xFF3271EA), onDark = Color(0xFFA1C9FF))
++    val pink = TileIconPalette(onLight = Color(0xFFDC258D), onDark = Color(0xFFFFAEE4))
++    val orange = TileIconPalette(onLight = Color(0xFFC05A01), onDark = Color(0xFFFFB683))
++    val yellow = TileIconPalette(onLight = Color(0xFFB16300), onDark = Color(0xFFFCBD00))
++    val green = TileIconPalette(onLight = Color(0xFF128937), onDark = Color(0xFF80DA88))
++    val cyan = TileIconPalette(onLight = Color(0xFF00839B), onDark = Color(0xFF60D5F3))
++    val red = TileIconPalette(onLight = Color(0xFFDB372D), onDark = Color(0xFFFFB3AE))
++    val purple = TileIconPalette(onLight = Color(0xFF9254EA), onDark = Color(0xFFD9BAFD))
++    val grey = TileIconPalette(onLight = Color(0xFF777777), onDark = Color(0xFFC7C7C7))
++
++    fun forSpec(spec: TileSpec): TileIconPalette {
++        val name =
++            when (spec) {
++                is TileSpec.PlatformTileSpec -> spec.spec
++                is TileSpec.CustomTileSpec -> spec.componentName.packageName
++                else -> return blueVariant
++            }
++        return when (name) {
++            "wifi",
++            "cell",
++            "internet",
++            "airplane",
++            "hotspot",
++            "usb_tether",
++            "vpn",
++            "nfc",
++            "bt",
++            "cast",
++            "hearing_devices" -> blueVariant
++
++            "dnd",
++            "modes_dnd",
++            "profiles",
++            "heads_up" -> pink
++
++            "flashlight" -> yellow
++
++            "rotation",
++            "night",
++            "dark",
++            "reading_mode",
++            "inversion",
++            "color_correction",
++            "reduce_brightness",
++            "aod",
++            "ambient_display",
++            "onehanded",
++            "font_scaling",
++            "caffeine" -> orange
++
++            "battery",
++            "saver",
++            "powershare",
++            "sync" -> green
++
++            "location",
++            "wallet" -> cyan
++
++            "screenrecord",
++            "cameratoggle",
++            "mictoggle" -> red
++
++            "notes" -> blue
++
++            "alarm",
++            "qr_code_scanner" -> purple
++
++            "controls",
++            "work" -> grey
++
++            else -> blueVariant
++        }
++    }
++}
++
+ @VisibleForTesting
+ object TileMotionTestKeys {
+     val Squishness = MotionTestValueKey<Float>("tile_squishiness")
+@@ -585,26 +675,46 @@ private object TileDefaults {
+ 
+     @Composable
+     @ReadOnlyComposable
+-    fun getColorForState(uiState: TileUiState, iconOnly: Boolean): TileColors {
+-        return when (uiState.visualState) {
+-            STATE_ACTIVE -> {
+-                if (uiState.handlesToggleClick && !iconOnly) {
+-                    activeDualTargetTileColors()
+-                } else {
+-                    activeTileColors()
++    fun getColorForState(
++        uiState: TileUiState,
++        iconOnly: Boolean,
++        spec: TileSpec? = null,
++    ): TileColors {
++        val colors =
++            when (uiState.visualState) {
++                STATE_ACTIVE -> {
++                    if (uiState.handlesToggleClick && !iconOnly) {
++                        activeDualTargetTileColors()
++                    } else {
++                        activeTileColors()
++                    }
+                 }
+-            }
+ 
+-            STATE_INACTIVE -> {
+-                if (uiState.handlesToggleClick && !iconOnly) {
+-                    inactiveDualTargetTileColors()
+-                } else {
+-                    inactiveTileColors()
++                STATE_INACTIVE -> {
++                    if (uiState.handlesToggleClick && !iconOnly) {
++                        inactiveDualTargetTileColors()
++                    } else {
++                        inactiveTileColors()
++                    }
+                 }
++
++                else -> unavailableTileColors()
+             }
+ 
+-            else -> unavailableTileColors()
++        if (spec == null || uiState.visualState == STATE_UNAVAILABLE) {
++            return colors
+         }
++
++        val iconBackground =
++            when {
++                iconOnly -> colors.background
++                uiState.handlesToggleClick -> colors.iconBackground
++                else -> colors.background
++            }
++        val palette = TileIconPalettes.forSpec(spec)
++        val iconColor =
++            if (iconBackground.luminance() > 0.5f) palette.onLight else palette.onDark
++        return colors.copy(icon = iconColor)
+     }
+ 
+     @Composable

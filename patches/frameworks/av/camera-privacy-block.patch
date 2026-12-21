@@ -1,0 +1,60 @@
+Camera privacy: block camera access instead of muting
+
+When camera privacy is enabled, CameraService used the HAL's test-pattern mute
+support and kept the camera session streaming with black frames. The sensor
+therefore stayed active, and every new session (for example switching between
+photo and video) reconnected the camera. Disconnect the client instead, even
+when mute is supported, so the camera is never activated while privacy is on.
+
+Also subscribe to the per-sensor camera toggle on every device. The Quick
+Settings camera tile uses that toggle on phones, but the camera service only
+listened for it on automotive builds, so turning the camera off while an app
+was already streaming left the session running.
+
+diff --git a/services/camera/libcameraservice/CameraService.cpp b/services/camera/libcameraservice/CameraService.cpp
+index cc7dab4d65..ce99d848cd 100644
+--- a/services/camera/libcameraservice/CameraService.cpp
++++ b/services/camera/libcameraservice/CameraService.cpp
+@@ -2803,12 +2803,12 @@ Status CameraService::connectHelper(const sp<CALLBACK>& cameraCb, const std::str
+                     mSensorPrivacyPolicy->isCameraPrivacyEnabled();
+         }
+ 
+-        if (client->supportsCameraMute()) {
+-            client->setCameraMute(
+-                    mOverrideCameraMuteMode || isCameraPrivacyEnabled);
+-        } else if (isCameraPrivacyEnabled) {
+-            // no camera mute supported, but privacy is on! => disconnect
+-            ALOGI("Camera mute not supported for package: %s, camera id: %s",
++        if (isCameraPrivacyEnabled) {
++            // Camera privacy is enabled: never keep the camera session alive, even when the
++            // device supports camera mute. Muting still powers the sensor and leaves the
++            // camera active, which defeats the privacy toggle. Disconnect the client and
++            // note the app-op so the system can show the "Unblock" dialog.
++            ALOGI("Camera privacy enabled for package: %s, camera id: %s; disconnecting",
+                     client->getPackageName().c_str(), cameraId.c_str());
+             // Do not hold mServiceLock while disconnecting clients, but
+             // retain the condition blocking other clients from connecting
+@@ -2825,7 +2825,9 @@ Status CameraService::connectHelper(const sp<CALLBACK>& cameraCb, const std::str
+             mServiceLock.lock();
+ 
+             return STATUS_ERROR_FMT(ERROR_DISABLED,
+-                    "Camera \"%s\" disabled due to camera mute", cameraId.c_str());
++                    "Camera \"%s\" disabled due to camera privacy", cameraId.c_str());
++        } else if (client->supportsCameraMute()) {
++            client->setCameraMute(mOverrideCameraMuteMode);
+         }
+ 
+         if (shimUpdateOnly) {
+@@ -5151,9 +5153,9 @@ void CameraService::SensorPrivacyPolicy::registerWithSensorPrivacyManager()
+     }
+     hasCameraPrivacyFeature(); // Called so the result is cached
+     mSpm.addSensorPrivacyListener(this);
+-    if (isAutomotiveDevice()) {
+-        mSpm.addToggleSensorPrivacyListener(this);
+-    }
++    // The per-sensor camera toggle is also used on phones (Quick Settings camera tile),
++    // so listen for it everywhere, not only on automotive devices.
++    mSpm.addToggleSensorPrivacyListener(this);
+     mSensorPrivacyEnabled = mSpm.isSensorPrivacyEnabled();
+     if (flags::camera_privacy_allowlist()) {
+         mCameraPrivacyState = mSpm.getToggleSensorPrivacyState(

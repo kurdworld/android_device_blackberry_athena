@@ -76,6 +76,10 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     collect-diagnostics-service
 
+# Refresh the Settings homepage account row from the Google account profile
+PRODUCT_PACKAGES += \
+    homepage-account-refresh
+
 # Goodix shims
 PRODUCT_PACKAGES += \
     libbinder_shim.vendor \

@@ -1,0 +1,382 @@
+diff --git a/DeviceSettings/Android.bp b/DeviceSettings/Android.bp
+index 106e2d3..a84ed79 100644
+--- a/DeviceSettings/Android.bp
++++ b/DeviceSettings/Android.bp
+@@ -10,5 +10,7 @@ android_app {
+         "androidx.preference_preference",
+         "com.google.android.material_material",
+         "androidx.core_core",
++        // LineageSettings lives in the Lineage platform SDK.
++        "org.lineageos.platform.internal",
+     ],
+ }
+diff --git a/DeviceSettings/AndroidManifest.xml b/DeviceSettings/AndroidManifest.xml
+index 37fdd3a..7fca298 100644
+--- a/DeviceSettings/AndroidManifest.xml
++++ b/DeviceSettings/AndroidManifest.xml
+@@ -3,6 +3,8 @@
+     package="com.blackberry.settings">
+ 
+     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
++    <uses-permission android:name="lineageos.permission.WRITE_SECURE_SETTINGS" />
++    <uses-permission android:name="lineageos.permission.WRITE_SETTINGS" />
+     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+     <uses-permission android:name="android.permission.INTERNET" />
+     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+@@ -75,5 +77,27 @@
+                 android:resource="@xml/legacy_apk_paths" />
+         </provider>
+ 
++        <service
++            android:name=".KeyboardTileService$Touchpad"
++            android:label="@string/keyboard_touchpad_tile_label"
++            android:icon="@drawable/ic_keyboard"
++            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
++            android:exported="true">
++            <intent-filter>
++                <action android:name="android.service.quicksettings.action.QS_TILE" />
++            </intent-filter>
++        </service>
++
++        <service
++            android:name=".KeyboardTileService$Scrolling"
++            android:label="@string/keyboard_scrolling_tile_label"
++            android:icon="@drawable/ic_keyboard"
++            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
++            android:exported="true">
++            <intent-filter>
++                <action android:name="android.service.quicksettings.action.QS_TILE" />
++            </intent-filter>
++        </service>
++
+     </application>
+ </manifest>
+diff --git a/DeviceSettings/res/values/strings.xml b/DeviceSettings/res/values/strings.xml
+index eace492..ad29d16 100644
+--- a/DeviceSettings/res/values/strings.xml
++++ b/DeviceSettings/res/values/strings.xml
+@@ -4,14 +4,22 @@
+     <string name="device_settings_title">BlackBerry settings</string>
+     <string name="device_settings_summary">Physical keyboard settings, hardware configuration, legacy BlackBerry apps</string>
+ 
++    <string name="tile_on">On</string>
++    <string name="tile_off">Off</string>
++
+     <string name="keyboard_category">Keyboard</string>
+ 
+     <string name="keyboard_touchpad_enabled_title">Enable keyboard touchpad</string>
+     <string name="keyboard_touchpad_enabled_summary">Power the capacitive keyboard touchpad for scrolling, gestures, and backlight activation</string>
++    <string name="keyboard_touchpad_tile_label">Keyboard touchpad</string>
++    <string name="keyboard_scrolling_tile_label">Keyboard scrolling</string>
+ 
+     <string name="keyboard_pin_input_title">Keyboard PIN input</string>
+     <string name="keyboard_pin_input_summary">Type lockscreen PIN using physical keyboard</string>
+ 
++    <string name="keyboard_wake_title">Keyboard wake</string>
++    <string name="keyboard_wake_summary">Wake the screen when a key is pressed; PIN digits always wake the lock screen</string>
++
+     <string name="show_ime_title">Allow on-screen keyboard</string>
+     <string name="show_ime_summary">Show virtual keyboard even when hardware keyboard is connected</string>
+ 
+diff --git a/DeviceSettings/res/xml/device_settings.xml b/DeviceSettings/res/xml/device_settings.xml
+index 789c04d..b12ddcd 100644
+--- a/DeviceSettings/res/xml/device_settings.xml
++++ b/DeviceSettings/res/xml/device_settings.xml
+@@ -18,6 +18,13 @@
+             android:summary="@string/keyboard_pin_input_summary"
+             android:defaultValue="true" />
+ 
++        <SwitchPreference
++            android:key="keyboard_wake"
++            android:title="@string/keyboard_wake_title"
++            android:summary="@string/keyboard_wake_summary"
++            android:persistent="false"
++            android:defaultValue="true" />
++
+         <SwitchPreference
+             android:key="show_ime_with_hard_keyboard"
+             android:title="@string/show_ime_title"
+diff --git a/DeviceSettings/src/com/blackberry/settings/DeviceSettingsActivity.java b/DeviceSettings/src/com/blackberry/settings/DeviceSettingsActivity.java
+index d336ac7..bf5395e 100644
+--- a/DeviceSettings/src/com/blackberry/settings/DeviceSettingsActivity.java
++++ b/DeviceSettings/src/com/blackberry/settings/DeviceSettingsActivity.java
+@@ -11,6 +11,8 @@ import android.provider.Settings;
+ 
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
+ 
++import lineageos.providers.LineageSettings;
++
+ import androidx.preference.ListPreference;
+ import androidx.preference.Preference;
+ import androidx.preference.PreferenceFragmentCompat;
+@@ -43,6 +45,8 @@ public class DeviceSettingsActivity extends CollapsingToolbarBaseActivity {
+                 "persist.vendor.touchkeypad.disabled";
+         private static final String KEY_PIN_INPUT =
+                 "keyboard_pin_input";
++        private static final String KEY_KEYBOARD_WAKE =
++                "keyboard_wake";
+         private static final String KEY_SHOW_IME =
+                 "show_ime_with_hard_keyboard";
+         private static final String KEY_IME_SWITCHER =
+@@ -69,6 +73,10 @@ public class DeviceSettingsActivity extends CollapsingToolbarBaseActivity {
+                 "button_only_when_pressed";
+         private static final String KEY_BUTTON_ON_KEYBOARD_TOUCH =
+                 "button_backlight_on_keyboard_touch";
++        // A SeekBar thumb is inset from the track ends, so even a drag to the
++        // last pixel reports a few steps short of max. Treat the last stretch
++        // as max so full brightness is actually reachable.
++        private static final int BACKLIGHT_MAX_SNAP_PERCENT = 94;
+         private static final String KEY_HOST_DT2W =
+                 "host_dt2w_enable";
+         private static final String PROP_HOST_DT2W =
+@@ -101,6 +109,16 @@ public class DeviceSettingsActivity extends CollapsingToolbarBaseActivity {
+                 pinInput.setOnPreferenceChangeListener(this);
+             }
+ 
++            // Keyboard wake
++            SwitchPreference keyboardWake = findPreference(KEY_KEYBOARD_WAKE);
++            if (keyboardWake != null) {
++                int current = Settings.Secure.getInt(
++                        getContext().getContentResolver(),
++                        "keyboard_wake", 1);
++                keyboardWake.setChecked(current == 1);
++                keyboardWake.setOnPreferenceChangeListener(this);
++            }
++
+             // Show on-screen keyboard with hardware keyboard
+             SwitchPreference showIme = findPreference(KEY_SHOW_IME);
+             if (showIme != null) {
+@@ -149,10 +167,11 @@ public class DeviceSettingsActivity extends CollapsingToolbarBaseActivity {
+             // Keyboard brightness (0.0 - 1.0 stored, 0-100 displayed)
+             SeekBarPreference kbdBright = findPreference(KEY_KEYBOARD_BRIGHTNESS);
+             if (kbdBright != null) {
+-                float current = Settings.Secure.getFloat(
++                float current = LineageSettings.Secure.getFloat(
+                         getContext().getContentResolver(),
+-                        "keyboard_brightness", -1.0f);
++                        LineageSettings.Secure.KEYBOARD_BRIGHTNESS, -1.0f);
+                 kbdBright.setValue(current >= 0 ? Math.round(current * 100) : 100);
++                kbdBright.setUpdatesContinuously(true);
+                 kbdBright.setOnPreferenceChangeListener(this);
+             }
+ 
+@@ -202,19 +221,20 @@ public class DeviceSettingsActivity extends CollapsingToolbarBaseActivity {
+             // Button brightness (0.0 - 1.0 stored, 0-100 displayed)
+             SeekBarPreference btnBright = findPreference(KEY_BUTTON_BRIGHTNESS);
+             if (btnBright != null) {
+-                float current = Settings.Secure.getFloat(
++                float current = LineageSettings.Secure.getFloat(
+                         getContext().getContentResolver(),
+-                        "button_brightness", -1.0f);
++                        LineageSettings.Secure.BUTTON_BRIGHTNESS, -1.0f);
+                 btnBright.setValue(current >= 0 ? Math.round(current * 100) : 100);
++                btnBright.setUpdatesContinuously(true);
+                 btnBright.setOnPreferenceChangeListener(this);
+             }
+ 
+             // Button timeout
+             ListPreference btnTimeout = findPreference(KEY_BUTTON_TIMEOUT);
+             if (btnTimeout != null) {
+-                int current = Settings.Secure.getInt(
++                int current = LineageSettings.Secure.getInt(
+                         getContext().getContentResolver(),
+-                        "button_backlight_timeout", 10000);
++                        LineageSettings.Secure.BUTTON_BACKLIGHT_TIMEOUT, 10000);
+                 btnTimeout.setValue(String.valueOf(current));
+                 btnTimeout.setSummary(btnTimeout.getEntry());
+                 btnTimeout.setOnPreferenceChangeListener(this);
+@@ -223,9 +243,9 @@ public class DeviceSettingsActivity extends CollapsingToolbarBaseActivity {
+             // Button only when pressed
+             SwitchPreference btnPressed = findPreference(KEY_BUTTON_ONLY_PRESSED);
+             if (btnPressed != null) {
+-                int current = Settings.Secure.getInt(
++                int current = LineageSettings.System.getInt(
+                         getContext().getContentResolver(),
+-                        "button_backlight_only_when_pressed", 0);
++                        LineageSettings.System.BUTTON_BACKLIGHT_ONLY_WHEN_PRESSED, 0);
+                 btnPressed.setChecked(current == 1);
+                 btnPressed.setOnPreferenceChangeListener(this);
+             }
+@@ -290,8 +310,8 @@ public class DeviceSettingsActivity extends CollapsingToolbarBaseActivity {
+                             enabled ? "0" : "1");
+ 
+                     // Publish an observable framework setting after changing the
+-                    // property. SystemUI observes this URI and then rereads the
+-                    // property to update the QS tile.
++                    // property; the Quick Settings tile reads the property when it
++                    // starts listening.
+                     Settings.Global.putInt(
+                             getContext().getContentResolver(),
+                             KEY_KEYBOARD_TOUCHPAD_ENABLED,
+@@ -306,6 +326,14 @@ public class DeviceSettingsActivity extends CollapsingToolbarBaseActivity {
+                             checked ? 1 : 0);
+                     return true;
+                 }
++                case KEY_KEYBOARD_WAKE: {
++                    boolean checked = (boolean) newValue;
++                    Settings.Secure.putInt(
++                            getContext().getContentResolver(),
++                            "keyboard_wake",
++                            checked ? 1 : 0);
++                    return true;
++                }
+                 case KEY_SHOW_IME: {
+                     boolean checked = (boolean) newValue;
+                     Settings.Secure.putInt(
+@@ -340,9 +368,12 @@ public class DeviceSettingsActivity extends CollapsingToolbarBaseActivity {
+                 }
+                 case KEY_KEYBOARD_BRIGHTNESS: {
+                     int percent = (int) newValue;
+-                    Settings.Secure.putFloat(
++                    if (percent >= BACKLIGHT_MAX_SNAP_PERCENT) {
++                        percent = 100;
++                    }
++                    LineageSettings.Secure.putFloat(
+                             getContext().getContentResolver(),
+-                            "keyboard_brightness", percent / 100.0f);
++                            LineageSettings.Secure.KEYBOARD_BRIGHTNESS, percent / 100.0f);
+                     return true;
+                 }
+                 case KEY_KEYBOARD_TIMEOUT: {
+@@ -382,16 +413,19 @@ public class DeviceSettingsActivity extends CollapsingToolbarBaseActivity {
+                 }
+                 case KEY_BUTTON_BRIGHTNESS: {
+                     int percent = (int) newValue;
+-                    Settings.Secure.putFloat(
++                    if (percent >= BACKLIGHT_MAX_SNAP_PERCENT) {
++                        percent = 100;
++                    }
++                    LineageSettings.Secure.putFloat(
+                             getContext().getContentResolver(),
+-                            "button_brightness", percent / 100.0f);
++                            LineageSettings.Secure.BUTTON_BRIGHTNESS, percent / 100.0f);
+                     return true;
+                 }
+                 case KEY_BUTTON_TIMEOUT: {
+                     int value = Integer.parseInt((String) newValue);
+-                    Settings.Secure.putInt(
++                    LineageSettings.Secure.putInt(
+                             getContext().getContentResolver(),
+-                            "button_backlight_timeout", value);
++                            LineageSettings.Secure.BUTTON_BACKLIGHT_TIMEOUT, value);
+                     ListPreference lp = (ListPreference) preference;
+                     int idx = lp.findIndexOfValue((String) newValue);
+                     lp.setSummary(lp.getEntries()[idx]);
+@@ -399,9 +433,9 @@ public class DeviceSettingsActivity extends CollapsingToolbarBaseActivity {
+                 }
+                 case KEY_BUTTON_ONLY_PRESSED: {
+                     boolean checked = (boolean) newValue;
+-                    Settings.Secure.putInt(
++                    LineageSettings.System.putInt(
+                             getContext().getContentResolver(),
+-                            "button_backlight_only_when_pressed",
++                            LineageSettings.System.BUTTON_BACKLIGHT_ONLY_WHEN_PRESSED,
+                             checked ? 1 : 0);
+                     updateOnTouchPreference(KEY_BUTTON_ON_KEYBOARD_TOUCH, checked);
+                     return true;
+diff --git a/DeviceSettings/res/drawable/ic_keyboard.xml b/DeviceSettings/res/drawable/ic_keyboard.xml
+new file mode 100644
+index 0000000..6d9c352
+--- /dev/null
++++ b/DeviceSettings/res/drawable/ic_keyboard.xml
+@@ -0,0 +1,10 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24"
++    android:tint="?android:attr/colorControlNormal">
++    <path
++        android:fillColor="@android:color/white"
++        android:pathData="M20,5H4C2.9,5 2,5.9 2,7v10c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V7C22,5.9 21.1,5 20,5zM11,8h2v2h-2V8zM11,11h2v2h-2V11zM8,8h2v2H8V8zM8,11h2v2H8V11zM7,13H5v-2h2V13zM7,10H5V8h2V10zM16,17H8v-2h8V17zM16,13h-2v-2h2V13zM16,10h-2V8h2V10zM19,13h-2v-2h2V13zM19,10h-2V8h2V10z"/>
++</vector>
+diff --git a/DeviceSettings/src/com/blackberry/settings/KeyboardTileService.java b/DeviceSettings/src/com/blackberry/settings/KeyboardTileService.java
+new file mode 100644
+index 0000000..64753c5
+--- /dev/null
++++ b/DeviceSettings/src/com/blackberry/settings/KeyboardTileService.java
+@@ -0,0 +1,84 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.blackberry.settings;
++
++import android.graphics.drawable.Icon;
++import android.os.SystemProperties;
++import android.provider.Settings;
++import android.service.quicksettings.Tile;
++import android.service.quicksettings.TileService;
++
++/**
++ * Quick Settings tile that turns a keyboard touchpad feature on or off by flipping a "disabled"
++ * system property. Init and ViewRootImpl act on the property.
++ */
++public abstract class KeyboardTileService extends TileService {
++
++    /** Global setting published alongside the touchpad property for other components. */
++    private static final String KEY_KEYBOARD_TOUCHPAD_ENABLED = "keyboard_touchpad_enabled";
++
++    /** Property that is "1" while the feature is switched off. */
++    abstract String getDisabledProperty();
++
++    /** Whether flipping this tile should also publish the master touchpad setting. */
++    boolean publishesTouchpadSetting() {
++        return false;
++    }
++
++    @Override
++    public void onStartListening() {
++        updateTile();
++    }
++
++    @Override
++    public void onClick() {
++        boolean enable = !isEnabled();
++
++        SystemProperties.set(getDisabledProperty(), enable ? "0" : "1");
++        if (publishesTouchpadSetting()) {
++            Settings.Global.putInt(
++                    getContentResolver(), KEY_KEYBOARD_TOUCHPAD_ENABLED, enable ? 1 : 0);
++        }
++        updateTile();
++    }
++
++    private boolean isEnabled() {
++        return !SystemProperties.getBoolean(getDisabledProperty(), false);
++    }
++
++    private void updateTile() {
++        Tile tile = getQsTile();
++        if (tile == null) {
++            return;
++        }
++        boolean enabled = isEnabled();
++        tile.setIcon(Icon.createWithResource(this, R.drawable.ic_keyboard));
++        tile.setState(enabled ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
++        tile.setSubtitle(getString(enabled ? R.string.tile_on : R.string.tile_off));
++        tile.updateTile();
++    }
++
++    /** Tile for the whole keyboard touchpad. */
++    public static class Touchpad extends KeyboardTileService {
++        @Override
++        String getDisabledProperty() {
++            return "persist.vendor.touchkeypad.disabled";
++        }
++
++        @Override
++        boolean publishesTouchpadSetting() {
++            return true;
++        }
++    }
++
++    /** Tile for keyboard swipe scrolling. */
++    public static class Scrolling extends KeyboardTileService {
++        @Override
++        String getDisabledProperty() {
++            return "persist.vendor.touchkeypad.scrolling_disabled";
++        }
++    }
++}

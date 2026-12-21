@@ -1,0 +1,276 @@
+diff --git a/core/java/android/view/KeyEvent.java b/core/java/android/view/KeyEvent.java
+--- a/core/java/android/view/KeyEvent.java	2026-12-12 03:56:25.624331442 +0000
++++ b/core/java/android/view/KeyEvent.java	2026-12-12 03:56:25.720331429 +0000
+@@ -2865,7 +2865,6 @@
+         switch (keyCode) {
+             case KeyEvent.KEYCODE_DPAD_CENTER:
+             case KeyEvent.KEYCODE_ENTER:
+-            case KeyEvent.KEYCODE_SPACE:
+             case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                 return true;
+             default:
+diff --git a/core/java/android/view/View.java b/core/java/android/view/View.java
+--- a/core/java/android/view/View.java	2026-12-12 03:56:25.660331438 +0000
++++ b/core/java/android/view/View.java	2026-12-12 03:56:25.724331429 +0000
+@@ -17765,8 +17765,8 @@
+     /**
+      * Default implementation of {@link KeyEvent.Callback#onKeyUp(int, KeyEvent)
+      * KeyEvent.Callback.onKeyUp()}: perform clicking of the view
+-     * when {@link KeyEvent#KEYCODE_DPAD_CENTER}, {@link KeyEvent#KEYCODE_ENTER}
+-     * or {@link KeyEvent#KEYCODE_SPACE} is released.
++     * when {@link KeyEvent#KEYCODE_DPAD_CENTER} or {@link KeyEvent#KEYCODE_ENTER}
++     * is released, if the view is enabled and clickable.
+      * <p>Key presses in software keyboards will generally NOT trigger this listener,
+      * although some may elect to do so in some situations. Do not rely on this to
+      * catch software key presses.
+diff --git a/core/java/android/view/ViewRootImpl.java b/core/java/android/view/ViewRootImpl.java
+--- a/core/java/android/view/ViewRootImpl.java	2026-12-12 03:56:25.688331434 +0000
++++ b/core/java/android/view/ViewRootImpl.java	2026-12-12 03:56:25.784331420 +0000
+@@ -143,7 +143,10 @@
+ import android.Manifest;
+ import android.accessibilityservice.AccessibilityService;
+ import android.animation.AnimationHandler;
++import android.animation.Animator;
++import android.animation.AnimatorListenerAdapter;
+ import android.animation.LayoutTransition;
++import android.animation.ValueAnimator;
+ import android.annotation.AnyThread;
+ import android.annotation.CallbackExecutor;
+ import android.annotation.FlaggedApi;
+@@ -260,6 +263,7 @@
+ import android.view.accessibility.IAccessibilityInteractionConnection;
+ import android.view.accessibility.IAccessibilityInteractionConnectionCallback;
+ import android.view.accessibility.IWindowSurfaceInfoCallback;
++import android.view.animation.DecelerateInterpolator;
+ import android.view.autofill.AutofillManager;
+ import android.view.contentcapture.ContentCaptureManager;
+ import android.view.contentcapture.ContentCaptureSession;
+@@ -8400,6 +8404,9 @@
+      * Performs early processing of post-ime input events.
+      */
+     final class EarlyPostImeInputStage extends InputStage {
++        private ValueAnimator mSpaceScrollAnimator;
++        private boolean mSpaceScrollConsumed;
++
+         public EarlyPostImeInputStage(InputStage next) {
+             super(next);
+         }
+@@ -8421,6 +8428,11 @@
+                 mAttachInfo.mTooltipHost.handleTooltipKey(event);
+             }
+ 
++            // Space page-scrolls the focused content instead of acting as a click.
++            if (handleSpaceScroll(event)) {
++                return FINISH_HANDLED;
++            }
++
+             // If the key's purpose is to exit touch mode then we consume it
+             // and consider it handled.
+             if (checkForLeavingTouchModeAndConsume(event)) {
+@@ -8439,6 +8451,198 @@
+             return FORWARD;
+         }
+ 
++        /**
++         * Treats a plain space key press as a page-down gesture on the focused
++         * scrollable content. Shift+Space or Alt+Space scrolls up. The event is
++         * consumed so space cannot activate the focused control. Focused text
++         * editors and surface-backed views such as terminals and Flutter apps keep
++         * the space character, and space is never consumed when there is nothing
++         * to scroll.
++         */
++        private boolean handleSpaceScroll(KeyEvent event) {
++            if (event.getKeyCode() != KeyEvent.KEYCODE_SPACE) {
++                return false;
++            }
++            final int action = event.getAction();
++            if (action == KeyEvent.ACTION_UP) {
++                if (mSpaceScrollConsumed) {
++                    mSpaceScrollConsumed = false;
++                    return true;
++                }
++                return false;
++            }
++            if (action != KeyEvent.ACTION_DOWN) {
++                return false;
++            }
++            if (event.getRepeatCount() == 0) {
++                // A new press starts a new decision; do not inherit a stale key-up.
++                mSpaceScrollConsumed = false;
++            }
++            if ((event.getMetaState() & (KeyEvent.META_CTRL_ON
++                    | KeyEvent.META_META_ON)) != 0) {
++                return false;
++            }
++
++            final View focus = mView != null ? mView.findFocus() : null;
++            if (focus != null && (focus.onCheckIsTextEditor() || isRawInputView(focus))) {
++                return false;
++            }
++
++            if (event.getRepeatCount() > 0) {
++                // Only swallow repeats of a press we already turned into a scroll.
++                if (!mSpaceScrollConsumed) {
++                    return false;
++                }
++                // Let key repeat wait for a running page animation instead of
++                // restarting it every repeat interval.
++                if (mSpaceScrollAnimator != null && mSpaceScrollAnimator.isRunning()) {
++                    return true;
++                }
++            }
++
++            final View target = findScrollable(focus);
++            if (target == null) {
++                // Nothing to page. Leave the key alone so terminal and other raw
++                // input views still receive a space character.
++                return mSpaceScrollConsumed;
++            }
++            final int viewport = target.getHeight() - target.getPaddingTop()
++                    - target.getPaddingBottom();
++            final int distance = Math.max(1, viewport * 9 / 10);
++            final boolean up = (event.getMetaState()
++                    & (KeyEvent.META_SHIFT_ON | KeyEvent.META_ALT_ON)) != 0;
++            final int delta = up ? -distance : distance;
++            smoothScrollBy(target, delta);
++            mSpaceScrollConsumed = true;
++            return true;
++        }
++
++        /**
++         * Whether the focused view draws and handles its own content, as terminals,
++         * Flutter apps and games do. These views receive space as a normal key.
++         */
++        private boolean isRawInputView(View view) {
++            if (view instanceof SurfaceView || view instanceof TextureView) {
++                return true;
++            }
++            return view instanceof ViewGroup && containsRawInputSurface((ViewGroup) view);
++        }
++
++        private boolean containsRawInputSurface(ViewGroup group) {
++            for (int i = 0; i < group.getChildCount(); i++) {
++                final View child = group.getChildAt(i);
++                if (child instanceof SurfaceView || child instanceof TextureView) {
++                    return true;
++                }
++                if (child instanceof ViewGroup && containsRawInputSurface((ViewGroup) child)) {
++                    return true;
++                }
++            }
++            return false;
++        }
++
++        /**
++         * Animates a page scroll instead of jumping to the new position. A ValueAnimator
++         * keeps this generic: it works for ScrollView, NestedScrollView, RecyclerView,
++         * WebView and custom scrollers, while ListView-family views need scrollListBy()
++         * so their items move instead of their canvas.
++         */
++        private void smoothScrollBy(View target, int delta) {
++            final ValueAnimator previousAnimator = mSpaceScrollAnimator;
++            mSpaceScrollAnimator = null;
++            if (previousAnimator != null) {
++                previousAnimator.cancel();
++            }
++
++            final boolean isList = target instanceof android.widget.AbsListView;
++            final ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
++            animator.setDuration(300);
++            animator.setInterpolator(new DecelerateInterpolator(1.5f));
++
++            final int[] previous = new int[] {0};
++            animator.addUpdateListener(animation -> {
++                if (!target.isAttachedToWindow()) {
++                    animation.cancel();
++                    return;
++                }
++                final int scrolled = Math.round(
++                        delta * (float) animation.getAnimatedValue());
++                final int step = scrolled - previous[0];
++                previous[0] = scrolled;
++                if (step == 0) {
++                    return;
++                }
++                if (!target.canScrollVertically(step > 0 ? 1 : -1)) {
++                    animation.cancel();
++                    return;
++                }
++                if (isList) {
++                    ((android.widget.AbsListView) target).scrollListBy(step);
++                } else {
++                    target.scrollBy(0, step);
++                }
++            });
++            animator.addListener(new AnimatorListenerAdapter() {
++                @Override
++                public void onAnimationEnd(Animator animation) {
++                    if (mSpaceScrollAnimator == animation) {
++                        mSpaceScrollAnimator = null;
++                    }
++                }
++            });
++            mSpaceScrollAnimator = animator;
++            animator.start();
++        }
++
++        private View findScrollable(View focus) {
++            for (View view = focus; view != null; ) {
++                if (isScrollableContent(view)) {
++                    return view;
++                }
++                final ViewParent parent = view.getParent();
++                view = parent instanceof View ? (View) parent : null;
++            }
++            return findScrollableDescendant(mView);
++        }
++
++        /**
++         * Whether a view is a real content scroller that space may page. Besides scroll
++         * containers, this includes custom content scrollers such as NestedScrollView that
++         * report a scroll range but do not set the scroll container flag. Page containers and
++         * text views can report a range for their own content too, so require a view group.
++         */
++        private boolean isScrollableContent(View view) {
++            if (view == null || !view.isShown()) {
++                return false;
++            }
++            if (!view.canScrollVertically(1) && !view.canScrollVertically(-1)) {
++                return false;
++            }
++            return view.isScrollContainer()
++                    || (view instanceof ViewGroup
++                            && view.computeVerticalScrollRange()
++                                    > view.computeVerticalScrollExtent());
++        }
++
++        private View findScrollableDescendant(View view) {
++            if (view == null) {
++                return null;
++            }
++            if (isScrollableContent(view)) {
++                return view;
++            }
++            if (view instanceof ViewGroup) {
++                final ViewGroup group = (ViewGroup) view;
++                for (int i = 0; i < group.getChildCount(); i++) {
++                    final View found = findScrollableDescendant(group.getChildAt(i));
++                    if (found != null) {
++                        return found;
++                    }
++                }
++            }
++            return null;
++        }
++
+         private int processMotionEvent(QueuedInputEvent q) {
+             final MotionEvent event = (MotionEvent) q.mEvent;
+ 
+@@ -9724,7 +9928,6 @@
+         case KeyEvent.KEYCODE_MOVE_HOME:
+         case KeyEvent.KEYCODE_MOVE_END:
+         case KeyEvent.KEYCODE_TAB:
+-        case KeyEvent.KEYCODE_SPACE:
+         case KeyEvent.KEYCODE_ENTER:
+             return true;
+         }

@@ -1,0 +1,14 @@
+diff --git a/touch/aidl/Android.bp b/touch/aidl/Android.bp
+index ea24bf69f18505fb47566f7edf3aa0b014c69a82..7356583c3533ddef6aba0281e647d4d8f3b7f33a 100644
+--- a/touch/aidl/Android.bp
++++ b/touch/aidl/Android.bp
+@@ -14,6 +14,9 @@ aidl_interface {
+         cpp: {
+             enabled: false,
+         },
++        ndk: {
++            enabled: true,
++        },
+         java: {
+             sdk_version: "module_current",
+         },

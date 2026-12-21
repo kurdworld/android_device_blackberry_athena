@@ -1,0 +1,34 @@
+diff --git a/services/core/java/com/android/server/power/PowerManagerService.java b/services/core/java/com/android/server/power/PowerManagerService.java
+index 0d24dada562b89a20e285068650e0d28949796de..cedd308e1c54100e3f05462eb74d1172aa1c3622 100644
+--- a/services/core/java/com/android/server/power/PowerManagerService.java
++++ b/services/core/java/com/android/server/power/PowerManagerService.java
+@@ -3561,17 +3561,22 @@ public final class PowerManagerService extends SystemService
+                                             powerGroup.getButtonPressedLocked())) {
+                                         mButtonsLight.setBrightness(buttonBrightness);
+                                         powerGroup.setButtonPressedLocked(false);
+-                                        if (buttonBrightness != BRIGHTNESS_OFF_FLOAT &&
+-                                                mButtonTimeout != 0) {
++                                        if (buttonBrightness != BRIGHTNESS_OFF_FLOAT) {
+                                             powerGroup.setButtonOnLocked(true);
+-                                            if (now + mButtonTimeout < nextTimeout) {
+-                                                groupNextTimeout = now + mButtonTimeout;
++                                            if (mButtonTimeout > 0
++                                                    && lastButtonActivityTimeout
++                                                            < groupNextTimeout) {
++                                                groupNextTimeout =
++                                                        lastButtonActivityTimeout;
+                                             }
+                                         }
+-                                    } else if (mButtonLightOnKeypressOnly &&
+-                                            lastButtonActivityTimeout < nextTimeout &&
+-                                            powerGroup.getButtonOnLocked()) {
++                                    } else if (mButtonLightOnKeypressOnly
++                                            && lastButtonActivityTimeout < groupNextTimeout
++                                            && powerGroup.getButtonOnLocked()) {
+                                         groupNextTimeout = lastButtonActivityTimeout;
++                                    } else if (mButtonLightOnKeypressOnly
++                                            && !powerGroup.getButtonOnLocked()) {
++                                        mButtonsLight.setBrightness(BRIGHTNESS_OFF_FLOAT);
+                                     }
+                                 }
+                             }

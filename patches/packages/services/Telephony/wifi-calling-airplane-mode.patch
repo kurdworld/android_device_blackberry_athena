@@ -1,0 +1,46 @@
+diff --git a/src/com/android/services/telephony/TelephonyConnectionService.java b/src/com/android/services/telephony/TelephonyConnectionService.java
+index fef7486d4..30849254d 100644
+--- a/src/com/android/services/telephony/TelephonyConnectionService.java
++++ b/src/com/android/services/telephony/TelephonyConnectionService.java
+@@ -1662,6 +1662,10 @@ public class TelephonyConnectionService extends ConnectionService {
+             }
+         }
+ 
++        // Wi-Fi calling can carry a voice call even when the cellular radio is off or out of
++        // service (for example in aeroplane mode with Wi-Fi connected).
++        boolean isPhoneWifiCallingEnabled = phone.isWifiCallingEnabled();
++
+         // If we're dialing a non-emergency number and the phone is in ECM mode, reject the call if
+         // carrier configuration specifies that we cannot make non-emergency calls in ECM mode.
+         if (!isEmergencyNumber && phone.isInEcm()) {
+@@ -1691,16 +1695,22 @@ public class TelephonyConnectionService extends ConnectionService {
+                     if (phone.isUtEnabled() && number.endsWith("#")) {
+                         Log.d(this, "onCreateOutgoingConnection dial for UT");
+                         break;
+-                    } else {
+-                        return Connection.createFailedConnection(
+-                                mDisconnectCauseFactory.toTelecomDisconnectCause(
+-                                        android.telephony.DisconnectCause.OUT_OF_SERVICE,
+-                                        "ServiceState.STATE_OUT_OF_SERVICE",
+-                                        phone.getPhoneId()));
+                     }
++                    // Wi-Fi calling is a valid voice route even when the cellular
++                    // service state is out of service.
++                    if (isPhoneWifiCallingEnabled) {
++                        Log.d(this, "onCreateOutgoingConnection dial over Wi-Fi calling");
++                        break;
++                    }
++                    return Connection.createFailedConnection(
++                            mDisconnectCauseFactory.toTelecomDisconnectCause(
++                                    android.telephony.DisconnectCause.OUT_OF_SERVICE,
++                                    "ServiceState.STATE_OUT_OF_SERVICE",
++                                    phone.getPhoneId()));
+                 case ServiceState.STATE_POWER_OFF:
+-                    // Don't disconnect if radio is power off because the device is on Bluetooth.
+-                    if (isRadioPowerDownOnBluetooth()) {
++                    // Don't disconnect if radio is power off because the device is on Bluetooth,
++                    // or because the call can be carried by Wi-Fi calling.
++                    if (isRadioPowerDownOnBluetooth() || isPhoneWifiCallingEnabled) {
+                         break;
+                     }
+                     return Connection.createFailedConnection(

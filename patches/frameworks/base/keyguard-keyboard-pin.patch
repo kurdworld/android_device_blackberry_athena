@@ -186,7 +186,7 @@ diff --git a/services/core/java/com/android/server/policy/PhoneWindowManager.jav
 index e17c6ae561d5..19a0707720b2 100644
 --- a/services/core/java/com/android/server/policy/PhoneWindowManager.java
 +++ b/services/core/java/com/android/server/policy/PhoneWindowManager.java
-@@ -5094,6 +5094,11 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+@@ -5094,6 +5094,19 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                      + " policyFlags=" + Integer.toHexString(policyFlags));
          }
  
@@ -194,6 +194,14 @@ index e17c6ae561d5..19a0707720b2 100644
 +        // delivered to the keyguard, so the first digit isn't lost.
 +        final boolean pinWake = !interactive && !isInjected && event.getRepeatCount() == 0
 +                && getKeyboardPinDigit(event) >= 0;
++
++        // Keyboard wake: let the user stop non-PIN keys from waking the screen. PIN digits still
++        // wake the device even when this is off, so the lock screen PIN can always be typed.
++        if (!interactive && !isInjected && keyboardKey && !pinWake
++                && Settings.Secure.getIntForUser(mContext.getContentResolver(), "keyboard_wake", 1,
++                        UserHandle.USER_CURRENT) == 0) {
++            isWakeKey = false;
++        }
 +
          // Basic policy based on interactive state.
          int result;

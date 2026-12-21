@@ -1,0 +1,348 @@
+diff --git a/core/java/android/os/Vibrator.java b/core/java/android/os/Vibrator.java
+index bd31784c8a58..41d4d6c31c49 100644
+--- a/core/java/android/os/Vibrator.java
++++ b/core/java/android/os/Vibrator.java
+@@ -66,13 +66,22 @@ public abstract class Vibrator {
+     @TestApi
+     public static final int VIBRATION_INTENSITY_OFF = 0;
+ 
++    /**
++     * Vibration intensity: very low.
++     *
++     * @hide
++     */
++    @TestApi
++    @SuppressLint("UnflaggedApi") // Test API to expose the additional level to tests.
++    public static final int VIBRATION_INTENSITY_VERY_LOW = 1;
++
+     /**
+      * Vibration intensity: low.
+      *
+      * @hide
+      */
+     @TestApi
+-    public static final int VIBRATION_INTENSITY_LOW = 1;
++    public static final int VIBRATION_INTENSITY_LOW = 2;
+ 
+     /**
+      * Vibration intensity: medium.
+@@ -80,7 +89,7 @@ public abstract class Vibrator {
+      * @hide
+      */
+     @TestApi
+-    public static final int VIBRATION_INTENSITY_MEDIUM = 2;
++    public static final int VIBRATION_INTENSITY_MEDIUM = 3;
+ 
+     /**
+      * Vibration intensity: high.
+@@ -88,7 +97,7 @@ public abstract class Vibrator {
+      * @hide
+      */
+     @TestApi
+-    public static final int VIBRATION_INTENSITY_HIGH = 3;
++    public static final int VIBRATION_INTENSITY_HIGH = 4;
+ 
+     /**
+      * Vibration effect support: unknown
+@@ -126,6 +135,7 @@ public abstract class Vibrator {
+     @Retention(RetentionPolicy.SOURCE)
+     @IntDef(prefix = {"VIBRATION_INTENSITY_"}, value = {
+             VIBRATION_INTENSITY_OFF,
++            VIBRATION_INTENSITY_VERY_LOW,
+             VIBRATION_INTENSITY_LOW,
+             VIBRATION_INTENSITY_MEDIUM,
+             VIBRATION_INTENSITY_HIGH
+diff --git a/core/api/test-current.txt b/core/api/test-current.txt
+index d1ac83bbf812..89c9f90f4e70 100644
+--- a/core/api/test-current.txt
++++ b/core/api/test-current.txt
+@@ -2902,10 +2902,11 @@ package android.os {
+     method public int getDefaultVibrationIntensity(int);
+     method @Nullable public android.os.vibrator.VibratorFrequencyProfileLegacy getFrequencyProfileLegacy();
+     method public boolean hasFrequencyControl();
+-    field public static final int VIBRATION_INTENSITY_HIGH = 3; // 0x3
+-    field public static final int VIBRATION_INTENSITY_LOW = 1; // 0x1
+-    field public static final int VIBRATION_INTENSITY_MEDIUM = 2; // 0x2
++    field public static final int VIBRATION_INTENSITY_HIGH = 4; // 0x4
++    field public static final int VIBRATION_INTENSITY_LOW = 2; // 0x2
++    field public static final int VIBRATION_INTENSITY_MEDIUM = 3; // 0x3
+     field public static final int VIBRATION_INTENSITY_OFF = 0; // 0x0
++    field public static final int VIBRATION_INTENSITY_VERY_LOW = 1; // 0x1
+   }
+ 
+   public class VintfObject {
+diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
+index a19202ff1683..1d695b66efa7 100644
+--- a/core/res/res/values/config.xml
++++ b/core/res/res/values/config.xml
+@@ -1390,27 +1390,27 @@
+     <!-- The default intensity level for alarm vibrations. See
+          Settings.System.ALARM_VIBRATION_INTENSITY more details on the constant values and
+          meanings. -->
+-    <integer name="config_defaultAlarmVibrationIntensity">2</integer>
++    <integer name="config_defaultAlarmVibrationIntensity">3</integer>
+     <!-- The default intensity level for haptic feedback. See
+          Settings.System.HAPTIC_FEEDBACK_INTENSITY more details on the constant values and
+          meanings. -->
+-    <integer name="config_defaultHapticFeedbackIntensity">2</integer>
++    <integer name="config_defaultHapticFeedbackIntensity">3</integer>
+     <!-- The default intensity level for media vibrations. See
+          Settings.System.MEDIA_VIBRATION_INTENSITY more details on the constant values and
+          meanings. -->
+-    <integer name="config_defaultMediaVibrationIntensity">2</integer>
++    <integer name="config_defaultMediaVibrationIntensity">3</integer>
+     <!-- The default intensity level for notification vibrations. See
+          Settings.System.NOTIFICATION_VIBRATION_INTENSITY more details on the constant values and
+          meanings. -->
+-    <integer name="config_defaultNotificationVibrationIntensity">2</integer>
++    <integer name="config_defaultNotificationVibrationIntensity">3</integer>
+     <!-- The default intensity level for ring vibrations. See
+          Settings.System.RING_VIBRATION_INTENSITY more details on the constant values and
+          meanings. -->
+-    <integer name="config_defaultRingVibrationIntensity">2</integer>
++    <integer name="config_defaultRingVibrationIntensity">3</integer>
+     <!-- The default intensity level for keyboard vibrations. Note that this will only be applied
+          on devices where config_keyboardVibrationSettingsSupported is true, otherwise the
+          keyboard vibration will follow config_defaultHapticFeedbackIntensity -->
+-    <integer name="config_defaultKeyboardVibrationIntensity">2</integer>
++    <integer name="config_defaultKeyboardVibrationIntensity">3</integer>
+ 
+     <!-- Whether to use the strict phone number matcher by default. -->
+     <bool name="config_use_strict_phone_number_comparation">false</bool>
+@@ -4544,9 +4544,11 @@
+      defined by a positive float value.
+      The default framework scaling will be applied if this is not set, based on the user and the
+      default scales for each usage.
+-     The number of entries here must be the device supported scale levels for LOW/MEDIUM/HIGH.
++     The number of entries here must be the device supported scale levels for
++     VERY_LOW/LOW/MEDIUM/HIGH.
+      Example:
+      <string-array name="config_vibrationIntensityScaleFactors" translatable="false">
++       <item>0.3</item> -> Vibrator.VIBRATION_INTENSITY_VERY_LOW
+        <item>0.5</item> -> Vibrator.VIBRATION_INTENSITY_LOW
+        <item>0.7</item> -> Vibrator.VIBRATION_INTENSITY_MEDIUM
+        <item>1.0</item> -> Vibrator.VIBRATION_INTENSITY_HIGH
+@@ -4554,12 +4556,14 @@
+     <string-array name="config_vibrationIntensityScaleFactors" translatable="false" />
+ 
+     <!-- The scale factor to be applied for keyboard vibrations at each vibration intensity level
+-         supported by the device, defined by a positive float value. This maps to 0.38, 0.62 and
+-         1.0 when 0.62 is the default value.
++         supported by the device, defined as a positive float value. This maps to 0.38, 0.61,
++         1.0 and 2.61 when 1.0 is the default value.
+          The values from config_vibrationIntensityScaleFactors will be used if this is not set.
+-         The number of entries here must be the device supported scale levels for LOW/MEDIUM/HIGH.
++         The number of entries here must be the device supported scale levels for
++         VERY_LOW/LOW/MEDIUM/HIGH.
+     -->
+     <string-array name="config_keyboardVibrationIntensityScaleFactors" translatable="false">
++        <item>0.3757</item>
+         <item>0.6129</item>
+         <item>1.0</item>
+         <item>2.6129</item>
+@@ -4568,9 +4572,11 @@
+     <!-- The scale factor to be applied for external vibrations only (i.e. audio-coupled haptics),
+          defined by a positive float value.
+          The values from config_vibrationIntensityScaleFactors will be used if this is not set.
+-         The number of entries here must be the device supported scale levels for LOW/MEDIUM/HIGH.
++         The number of entries here must be the device supported scale levels for
++         VERY_LOW/LOW/MEDIUM/HIGH.
+          Example:
+          <string-array name="config_externalVibrationIntensityScaleFactors" translatable="false">
++           <item>0.2</item> -> Vibrator.VIBRATION_INTENSITY_VERY_LOW
+            <item>0.3</item> -> Vibrator.VIBRATION_INTENSITY_LOW
+            <item>0.5</item> -> Vibrator.VIBRATION_INTENSITY_MEDIUM
+            <item>1.0</item> -> Vibrator.VIBRATION_INTENSITY_HIGH
+diff --git a/services/core/java/com/android/server/vibrator/VibrationScaler.java b/services/core/java/com/android/server/vibrator/VibrationScaler.java
+index c6efe4340583..a4c47a46b536 100644
+--- a/services/core/java/com/android/server/vibrator/VibrationScaler.java
++++ b/services/core/java/com/android/server/vibrator/VibrationScaler.java
+@@ -48,6 +48,8 @@ final class VibrationScaler {
+ 
+     static final float ADAPTIVE_SCALE_NONE = 1f;
+     static final float SCALE_FACTOR_NONE = 1f;
++    // Cap the new VERY_LOW stop so it stays perceptible but much fainter than LOW.
++    static final float SCALE_FACTOR_VERY_LOW = 0.2f;
+ 
+     private final VibrationConfig mVibrationConfig;
+     private final VibrationSettings mVibrationSettings;
+@@ -98,14 +100,23 @@ final class VibrationScaler {
+             return SCALE_FACTOR_NONE;
+         }
+         float defaultScale = scaleLevelToScaleFactor(getScaleLevel(usageHint));
++        final float scaleFactor;
+         if (usageHint == VibrationAttributes.USAGE_IME_FEEDBACK
+                 && !isExternalVibration
+                 && mVibrationConfig.isKeyboardVibrationSettingsIntensitySupported()) {
+-            return mVibrationConfig.getKeyboardVibrationScaleFactor(currentIntensity, defaultScale);
++            scaleFactor = mVibrationConfig.getKeyboardVibrationScaleFactor(
++                    currentIntensity, defaultScale);
++        } else {
++            scaleFactor = isExternalVibration
++                    ? mVibrationConfig.getExternalVibrationScaleFactor(
++                            currentIntensity, defaultScale)
++                    : mVibrationConfig.getVibrationScaleFactor(
++                            currentIntensity, defaultScale);
++        }
++        if (currentIntensity == Vibrator.VIBRATION_INTENSITY_VERY_LOW) {
++            return Math.min(scaleFactor, SCALE_FACTOR_VERY_LOW);
+         }
+-        return isExternalVibration
+-                ? mVibrationConfig.getExternalVibrationScaleFactor(currentIntensity, defaultScale)
+-                : mVibrationConfig.getVibrationScaleFactor(currentIntensity, defaultScale);
++        return scaleFactor;
+     }
+ 
+     /**
+@@ -205,7 +216,7 @@ final class VibrationScaler {
+         if (mVibrationConfig.hasVibrationScaleFactors()) {
+             pw.println("DeviceConfigVibrationScales:");
+             pw.increaseIndent();
+-            for (int intensity = Vibrator.VIBRATION_INTENSITY_LOW;
++            for (int intensity = Vibrator.VIBRATION_INTENSITY_VERY_LOW;
+                     intensity <= Vibrator.VIBRATION_INTENSITY_HIGH; intensity++) {
+                 pw.println(intensityToString(intensity)
+                         + " = " + mVibrationConfig.getVibrationScaleFactor(intensity, 0));
+@@ -217,7 +228,7 @@ final class VibrationScaler {
+ 
+         pw.println("DeviceConfigKeyboardVibrationScales:");
+         pw.increaseIndent();
+-        for (int intensity = Vibrator.VIBRATION_INTENSITY_LOW;
++        for (int intensity = Vibrator.VIBRATION_INTENSITY_VERY_LOW;
+                 intensity <= Vibrator.VIBRATION_INTENSITY_HIGH; intensity++) {
+             pw.println(intensityToString(intensity)
+                     + " = " + mVibrationConfig.getKeyboardVibrationScaleFactor(intensity, 0));
+@@ -227,7 +238,7 @@ final class VibrationScaler {
+         if (mVibrationConfig.hasExternalVibrationScaleFactors()) {
+             pw.println("DeviceConfigExternalVibrationScales:");
+             pw.increaseIndent();
+-            for (int intensity = Vibrator.VIBRATION_INTENSITY_LOW;
++            for (int intensity = Vibrator.VIBRATION_INTENSITY_VERY_LOW;
+                     intensity <= Vibrator.VIBRATION_INTENSITY_HIGH; intensity++) {
+                 pw.println(intensityToString(intensity)
+                         + " = " + mVibrationConfig.getExternalVibrationScaleFactor(intensity, 0));
+@@ -277,6 +288,7 @@ final class VibrationScaler {
+     /** Mapping of Vibrator.VIBRATION_INTENSITY_* values to VibrationEffect.EFFECT_STRENGTH_*. */
+     private static int intensityToEffectStrength(int intensity) {
+         return switch (intensity) {
++            case Vibrator.VIBRATION_INTENSITY_VERY_LOW -> VibrationEffect.EFFECT_STRENGTH_LIGHT;
+             case Vibrator.VIBRATION_INTENSITY_LOW -> VibrationEffect.EFFECT_STRENGTH_LIGHT;
+             case Vibrator.VIBRATION_INTENSITY_MEDIUM -> VibrationEffect.EFFECT_STRENGTH_MEDIUM;
+             case Vibrator.VIBRATION_INTENSITY_HIGH -> VibrationEffect.EFFECT_STRENGTH_STRONG;
+@@ -321,6 +333,7 @@ final class VibrationScaler {
+     static String intensityToString(int intensity) {
+         return switch (intensity) {
+             case Vibrator.VIBRATION_INTENSITY_OFF -> "OFF";
++            case Vibrator.VIBRATION_INTENSITY_VERY_LOW -> "VERY_LOW";
+             case Vibrator.VIBRATION_INTENSITY_LOW -> "LOW";
+             case Vibrator.VIBRATION_INTENSITY_MEDIUM -> "MEDIUM";
+             case Vibrator.VIBRATION_INTENSITY_HIGH -> "HIGH";
+diff --git a/services/core/java/com/android/server/vibrator/VibrationSettings.java b/services/core/java/com/android/server/vibrator/VibrationSettings.java
+index a3de4b6c6faa..afbed3e9f5a1 100644
+--- a/services/core/java/com/android/server/vibrator/VibrationSettings.java
++++ b/services/core/java/com/android/server/vibrator/VibrationSettings.java
+@@ -36,6 +36,7 @@ import android.app.IActivityManager;
+ import android.app.SynchronousUserSwitchObserver;
+ import android.app.UidObserver;
+ import android.content.BroadcastReceiver;
++import android.content.ContentResolver;
+ import android.content.Context;
+ import android.content.Intent;
+ import android.content.IntentFilter;
+@@ -123,6 +124,30 @@ final class VibrationSettings {
+      */
+     private static final int VIBRATE_ON_DISABLED_USAGE_ALLOWED = USAGE_ACCESSIBILITY;
+ 
++    /**
++     * Version of the vibration intensity level scheme persisted in {@link Settings.System}.
++     *
++     * <p>Version 1 had the levels OFF/LOW/MEDIUM/HIGH stored as 0/1/2/3. Version 2 adds VERY_LOW
++     * at the bottom of the scale, so the stored values are now 0/1/2/3/4. Existing values are
++     * migrated to the new scheme once per user.
++     */
++    private static final String VIBRATION_INTENSITY_LEVELS_VERSION =
++            "vibration_intensity_levels_version";
++
++    private static final int VIBRATION_INTENSITY_LEVELS_VERSION_CURRENT = 2;
++
++    /** Settings keys holding a vibration intensity that need migrating to version 2. */
++    private static final String[] VIBRATION_INTENSITY_SETTING_KEYS = {
++        Settings.System.ALARM_VIBRATION_INTENSITY,
++        Settings.System.GESTURE_INPUT_VIBRATION_INTENSITY,
++        Settings.System.HAPTIC_FEEDBACK_INTENSITY,
++        Settings.System.HARDWARE_HAPTIC_FEEDBACK_INTENSITY,
++        Settings.System.KEYBOARD_VIBRATION_INTENSITY,
++        Settings.System.MEDIA_VIBRATION_INTENSITY,
++        Settings.System.NOTIFICATION_VIBRATION_INTENSITY,
++        Settings.System.RING_VIBRATION_INTENSITY,
++    };
++
+     /**
+      * Set of usages allowed for vibrations from system packages when the screen goes off.
+      *
+@@ -531,6 +556,7 @@ final class VibrationSettings {
+     }
+ 
+     private void updateSettings(int userHandle) {
++        migrateIntensityLevels(userHandle);
+         synchronized (mLock) {
+             mVibrateInputDevices =
+                     loadSystemSetting(Settings.System.VIBRATE_INPUT_DEVICES, 0, userHandle) > 0;
+@@ -732,6 +758,7 @@ final class VibrationSettings {
+     private static String intensityToString(int intensity) {
+         return switch (intensity) {
+             case Vibrator.VIBRATION_INTENSITY_OFF -> "OFF";
++            case Vibrator.VIBRATION_INTENSITY_VERY_LOW -> "VERY_LOW";
+             case Vibrator.VIBRATION_INTENSITY_LOW -> "LOW";
+             case Vibrator.VIBRATION_INTENSITY_MEDIUM -> "MEDIUM";
+             case Vibrator.VIBRATION_INTENSITY_HIGH -> "HIGH";
+@@ -765,6 +792,36 @@ final class VibrationSettings {
+         return value;
+     }
+ 
++    /**
++     * Migrates intensities persisted with the old four-level scheme (OFF/LOW/MEDIUM/HIGH) to the
++     * new five-level scheme (OFF/VERY_LOW/LOW/MEDIUM/HIGH), preserving each setting's original
++     * meaning.
++     */
++    private void migrateIntensityLevels(int userHandle) {
++        final ContentResolver resolver = mContext.getContentResolver();
++        if (Settings.System.getIntForUser(resolver, VIBRATION_INTENSITY_LEVELS_VERSION, 0,
++                userHandle) >= VIBRATION_INTENSITY_LEVELS_VERSION_CURRENT) {
++            return;
++        }
++        // The Settings UI now exposes keyboard vibration only through its intensity slider.
++        // Preserve a legacy "vibrate on keypress" off choice by clearing the intensity, so the
++        // slider starts at Off instead of silently turning keyboard feedback back on.
++        if (Settings.System.getIntForUser(resolver, Settings.System.KEYBOARD_VIBRATION_ENABLED, 1,
++                userHandle) == 0) {
++            Settings.System.putIntForUser(resolver, Settings.System.KEYBOARD_VIBRATION_INTENSITY,
++                    Vibrator.VIBRATION_INTENSITY_OFF, userHandle);
++        }
++        for (String key : VIBRATION_INTENSITY_SETTING_KEYS) {
++            final int value = Settings.System.getIntForUser(resolver, key, -1, userHandle);
++            if (value >= 1 && value <= 3) {
++                // Old LOW/MEDIUM/HIGH are now VERY_LOW/LOW/MEDIUM, so shift them up one level.
++                Settings.System.putIntForUser(resolver, key, value + 1, userHandle);
++            }
++        }
++        Settings.System.putIntForUser(resolver, VIBRATION_INTENSITY_LEVELS_VERSION,
++                VIBRATION_INTENSITY_LEVELS_VERSION_CURRENT, userHandle);
++    }
++
+     @VibrationIntensity
+     private int toIntensity(boolean enabled, @VibrationIntensity int defaultValue) {
+         return enabled ? defaultValue : Vibrator.VIBRATION_INTENSITY_OFF;
+diff --git a/packages/SettingsProvider/src/android/provider/settings/validators/SettingsValidators.java b/packages/SettingsProvider/src/android/provider/settings/validators/SettingsValidators.java
+index bc308cb5d535..6fc674cc6e6a 100644
+--- a/packages/SettingsProvider/src/android/provider/settings/validators/SettingsValidators.java
++++ b/packages/SettingsProvider/src/android/provider/settings/validators/SettingsValidators.java
+@@ -257,7 +257,7 @@ public class SettingsValidators {
+     static final Validator PERCENTAGE_INTEGER_VALIDATOR =
+             new InclusiveIntegerRangeValidator(0, 100);
+ 
+-    static final Validator VIBRATION_INTENSITY_VALIDATOR = new InclusiveIntegerRangeValidator(0, 3);
++    static final Validator VIBRATION_INTENSITY_VALIDATOR = new InclusiveIntegerRangeValidator(0, 4);
+ 
+     static final Validator ACCESSIBILITY_SHORTCUT_TARGET_LIST_VALIDATOR =
+             new AccessibilityShortcutTargetListValidator();

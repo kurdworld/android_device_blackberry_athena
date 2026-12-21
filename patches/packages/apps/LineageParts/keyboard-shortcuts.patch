@@ -1,0 +1,4211 @@
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 9931ddc..06adfb5 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -21,6 +21,7 @@
+     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+     <uses-permission android:name="android.permission.READ_SEARCH_INDEXABLES" />
+     <uses-permission android:name="android.permission.VIBRATE" />
++    <uses-permission android:name="android.permission.READ_CONTACTS" />
+ 
+     <uses-permission android:name="lineageos.permission.MANAGE_REMOTE_PREFERENCES" />
+     <uses-permission android:name="lineageos.permission.MODIFY_PROFILES" />
+diff --git a/res/color/keyboard_filter_chip_text.xml b/res/color/keyboard_filter_chip_text.xml
+new file mode 100644
+index 0000000..f455902
+--- /dev/null
++++ b/res/color/keyboard_filter_chip_text.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_selected="true" android:color="@color/keyboard_chip_active_text" />
++    <item android:color="@color/keyboard_chip_text" />
++</selector>
+diff --git a/res/drawable/bg_keyboard_chip.xml b/res/drawable/bg_keyboard_chip.xml
+new file mode 100644
+index 0000000..fb53229
+--- /dev/null
++++ b/res/drawable/bg_keyboard_chip.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
++    <corners android:radius="999dp" />
++    <solid android:color="@color/keyboard_chip_bg" />
++    <stroke android:width="1dp" android:color="@color/keyboard_chip_outline" />
++</shape>
+diff --git a/res/drawable/bg_keyboard_delete_button.xml b/res/drawable/bg_keyboard_delete_button.xml
+new file mode 100644
+index 0000000..5e7297f
+--- /dev/null
++++ b/res/drawable/bg_keyboard_delete_button.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_pressed="true">
++        <shape android:shape="oval">
++            <solid android:color="@color/keyboard_key_pressed" />
++        </shape>
++    </item>
++    <item>
++        <shape android:shape="oval">
++            <solid android:color="@android:color/transparent" />
++        </shape>
++    </item>
++</selector>
+diff --git a/res/drawable/bg_keyboard_filter_chip.xml b/res/drawable/bg_keyboard_filter_chip.xml
+new file mode 100644
+index 0000000..d6201a7
+--- /dev/null
++++ b/res/drawable/bg_keyboard_filter_chip.xml
+@@ -0,0 +1,21 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_selected="true">
++        <shape android:shape="rectangle">
++            <corners android:radius="999dp" />
++            <solid android:color="@color/keyboard_chip_active_bg" />
++            <stroke android:width="1dp" android:color="@color/keyboard_chip_active_bg" />
++        </shape>
++    </item>
++    <item>
++        <shape android:shape="rectangle">
++            <corners android:radius="999dp" />
++            <solid android:color="@android:color/transparent" />
++            <stroke android:width="1dp" android:color="@color/keyboard_chip_outline" />
++        </shape>
++    </item>
++</selector>
+diff --git a/res/drawable/bg_keyboard_grabber.xml b/res/drawable/bg_keyboard_grabber.xml
+new file mode 100644
+index 0000000..02f73f1
+--- /dev/null
++++ b/res/drawable/bg_keyboard_grabber.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
++    <corners android:radius="99dp" />
++    <solid android:color="@color/keyboard_grabber" />
++</shape>
+diff --git a/res/drawable/bg_keyboard_grid_icon.xml b/res/drawable/bg_keyboard_grid_icon.xml
+new file mode 100644
+index 0000000..6084812
+--- /dev/null
++++ b/res/drawable/bg_keyboard_grid_icon.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
++    <solid android:color="@color/keyboard_grid_item_bg" />
++    <stroke android:width="1dp" android:color="@color/keyboard_grid_item_stroke" />
++</shape>
+diff --git a/res/drawable/bg_keyboard_grid_icon_assigned.xml b/res/drawable/bg_keyboard_grid_icon_assigned.xml
+new file mode 100644
+index 0000000..d697920
+--- /dev/null
++++ b/res/drawable/bg_keyboard_grid_icon_assigned.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
++    <solid android:color="@color/keyboard_grid_item_bg" />
++    <stroke android:width="2dp" android:color="@color/keyboard_assigned_accent" />
++</shape>
+diff --git a/res/drawable/bg_keyboard_key.xml b/res/drawable/bg_keyboard_key.xml
+new file mode 100644
+index 0000000..ef2401c
+--- /dev/null
++++ b/res/drawable/bg_keyboard_key.xml
+@@ -0,0 +1,19 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_pressed="true">
++        <shape android:shape="oval">
++            <solid android:color="@color/keyboard_key_pressed" />
++            <stroke android:width="1dp" android:color="@color/keyboard_key_stroke" />
++        </shape>
++    </item>
++    <item>
++        <shape android:shape="oval">
++            <solid android:color="@color/keyboard_key_bg" />
++            <stroke android:width="1dp" android:color="@color/keyboard_key_stroke" />
++        </shape>
++    </item>
++</selector>
+diff --git a/res/drawable/bg_keyboard_key_assigned.xml b/res/drawable/bg_keyboard_key_assigned.xml
+new file mode 100644
+index 0000000..fc7aa07
+--- /dev/null
++++ b/res/drawable/bg_keyboard_key_assigned.xml
+@@ -0,0 +1,19 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_pressed="true">
++        <shape android:shape="oval">
++            <solid android:color="@color/keyboard_key_pressed" />
++            <stroke android:width="1.5dp" android:color="@color/keyboard_key_assigned_stroke" />
++        </shape>
++    </item>
++    <item>
++        <shape android:shape="oval">
++            <solid android:color="@color/keyboard_key_assigned_bg" />
++            <stroke android:width="1.5dp" android:color="@color/keyboard_key_assigned_stroke" />
++        </shape>
++    </item>
++</selector>
+diff --git a/res/drawable/bg_keyboard_panel.xml b/res/drawable/bg_keyboard_panel.xml
+new file mode 100644
+index 0000000..5f3000f
+--- /dev/null
++++ b/res/drawable/bg_keyboard_panel.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
++    <corners android:radius="18dp" />
++    <solid android:color="@color/keyboard_panel_bg" />
++    <stroke android:width="1dp" android:color="@color/keyboard_panel_stroke" />
++</shape>
+diff --git a/res/drawable/bg_keyboard_search_button.xml b/res/drawable/bg_keyboard_search_button.xml
+new file mode 100644
+index 0000000..5e7297f
+--- /dev/null
++++ b/res/drawable/bg_keyboard_search_button.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_pressed="true">
++        <shape android:shape="oval">
++            <solid android:color="@color/keyboard_key_pressed" />
++        </shape>
++    </item>
++    <item>
++        <shape android:shape="oval">
++            <solid android:color="@android:color/transparent" />
++        </shape>
++    </item>
++</selector>
+diff --git a/res/drawable/bg_keyboard_search_field.xml b/res/drawable/bg_keyboard_search_field.xml
+new file mode 100644
+index 0000000..e689480
+--- /dev/null
++++ b/res/drawable/bg_keyboard_search_field.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
++    <corners android:radius="999dp" />
++    <solid android:color="@color/keyboard_search_field_bg" />
++    <stroke android:width="1dp" android:color="@color/keyboard_search_field_stroke" />
++</shape>
+diff --git a/res/drawable/bg_keyboard_sheet.xml b/res/drawable/bg_keyboard_sheet.xml
+new file mode 100644
+index 0000000..c2b9557
+--- /dev/null
++++ b/res/drawable/bg_keyboard_sheet.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
++    <corners android:topLeftRadius="28dp" android:topRightRadius="28dp" />
++    <solid android:color="@color/keyboard_sheet_bg" />
++    <stroke android:width="1dp" android:color="@color/keyboard_sheet_stroke" />
++</shape>
+diff --git a/res/drawable/bg_keyboard_tile.xml b/res/drawable/bg_keyboard_tile.xml
+new file mode 100644
+index 0000000..c175b8d
+--- /dev/null
++++ b/res/drawable/bg_keyboard_tile.xml
+@@ -0,0 +1,21 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_pressed="true">
++        <shape android:shape="rectangle">
++            <corners android:radius="16dp" />
++            <solid android:color="@color/keyboard_tile_pressed" />
++            <stroke android:width="1dp" android:color="@color/keyboard_tile_stroke" />
++        </shape>
++    </item>
++    <item>
++        <shape android:shape="rectangle">
++            <corners android:radius="16dp" />
++            <solid android:color="@color/keyboard_tile_bg" />
++            <stroke android:width="1dp" android:color="@color/keyboard_tile_stroke" />
++        </shape>
++    </item>
++</selector>
+diff --git a/res/drawable/ic_keyboard_action_brightness_down.xml b/res/drawable/ic_keyboard_action_brightness_down.xml
+new file mode 100644
+index 0000000..333ca33
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_brightness_down.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFF3C4"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#7A4A00"
++        android:pathData="M7.6,12a4.4,4.4 0,1 0,8.8,0a4.4,4.4 0,1 0,-8.8,0Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_brightness_up.xml b/res/drawable/ic_keyboard_action_brightness_up.xml
+new file mode 100644
+index 0000000..b2f6610
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_brightness_up.xml
+@@ -0,0 +1,23 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFF3C4"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#7A4A00"
++        android:pathData="M8.4,12a3.6,3.6 0,1 0,7.2,0a3.6,3.6 0,1 0,-7.2,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#7A4A00"
++        android:strokeWidth="2"
++        android:strokeLineCap="round"
++        android:pathData="M12 4.4v2.2M12 17.4v2.2M4.4 12h2.2M17.4 12h2.2M6.6 6.6l1.5 1.5M15.9 15.9l1.5 1.5M17.4 6.6l-1.5 1.5M8.1 15.9l-1.5 1.5" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_calendar.xml b/res/drawable/ic_keyboard_action_calendar.xml
+new file mode 100644
+index 0000000..9c3b9fe
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_calendar.xml
+@@ -0,0 +1,35 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFF3E6"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#FF7F8A"
++        android:pathData="M8,6.2H16A2.4,2.4 0,0 1,18.4,8.6V15.6A2.4,2.4 0,0 1,16,18H8A2.4,2.4 0,0 1,5.6,15.6V8.6A2.4,2.4 0,0 1,8,6.2Z" />
++    <path
++        android:fillColor="#FF9AA2"
++        android:pathData="M7.6,6.2H16.4A2,2 0,0 1,18.4,8.2V8.2A2,2 0,0 1,16.4,10.2H7.6A2,2 0,0 1,5.6,8.2V8.2A2,2 0,0 1,7.6,6.2Z" />
++    <path
++        android:fillColor="#7A2A33"
++        android:pathData="M9.15,4H9.15A0.95,0.95 0,0 1,10.1,4.95V7.05A0.95,0.95 0,0 1,9.15,8H9.15A0.95,0.95 0,0 1,8.2,7.05V4.95A0.95,0.95 0,0 1,9.15,4Z" />
++    <path
++        android:fillColor="#7A2A33"
++        android:pathData="M14.85,4H14.85A0.95,0.95 0,0 1,15.8,4.95V7.05A0.95,0.95 0,0 1,14.85,8H14.85A0.95,0.95 0,0 1,13.9,7.05V4.95A0.95,0.95 0,0 1,14.85,4Z" />
++    <path
++        android:fillColor="#7A2A33"
++        android:pathData="M8.1,13.4a1.1,1.1 0,1 0,2.2,0a1.1,1.1 0,1 0,-2.2,0Z" />
++    <path
++        android:fillColor="#7A2A33"
++        android:pathData="M10.9,13.4a1.1,1.1 0,1 0,2.2,0a1.1,1.1 0,1 0,-2.2,0Z" />
++    <path
++        android:fillColor="#7A2A33"
++        android:pathData="M13.7,13.4a1.1,1.1 0,1 0,2.2,0a1.1,1.1 0,1 0,-2.2,0Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_cycle_ringer.xml b/res/drawable/ic_keyboard_action_cycle_ringer.xml
+new file mode 100644
+index 0000000..19df795
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_cycle_ringer.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFD36E"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#7A4A00"
++        android:pathData="M8.2 16.6h7.6c1.7 0 3-1.3 3-3 0-1.5-1.1-2.8-2.5-3-.4-2.2-2.3-3.9-4.6-3.9-2.5 0-4.6 2-4.8 4.5-1.2.3-2.1 1.4-2.1 2.7 0 1.5 1.2 2.7 3.4 2.7z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_flashlight.xml b/res/drawable/ic_keyboard_action_flashlight.xml
+new file mode 100644
+index 0000000..2f47061
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_flashlight.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFD36E"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#7A4A00"
++        android:pathData="M9 4.8h6l-.7 4.6c-.1.7-.4 1.3-.9 1.8l-.7.7v5.3l-1.4.9-1.4-.9v-5.3l-.7-.7c-.5-.5-.8-1.1-.9-1.8z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_generic.xml b/res/drawable/ic_keyboard_action_generic.xml
+new file mode 100644
+index 0000000..f316af2
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_generic.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#90A4AE"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.63L12,2L9.19,8.63L2,9.24L7.46,13.97L5.82,21L12,17.27Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_home.xml b/res/drawable/ic_keyboard_action_home.xml
+new file mode 100644
+index 0000000..1f1feb9
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_home.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#9EE6B8"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#122B1D"
++        android:pathData="M4.8 11.4L12 5.4l7.2 6v5.6c0 .7-.6 1.3-1.3 1.3h-3.5v-4.4h-4.8v4.4H6.1c-.7 0-1.3-.6-1.3-1.3z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_in_app_search.xml b/res/drawable/ic_keyboard_action_in_app_search.xml
+new file mode 100644
+index 0000000..bcc6228
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_in_app_search.xml
+@@ -0,0 +1,30 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#9EC7FD"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#10243A"
++        android:strokeWidth="2"
++        android:pathData="M7.4,5.4H15.6A2.6,2.6 0,0 1,18.2,8V16A2.6,2.6 0,0 1,15.6,18.6H7.4A2.6,2.6 0,0 1,4.8,16V8A2.6,2.6 0,0 1,7.4,5.4Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#10243A"
++        android:strokeWidth="1.9"
++        android:pathData="M7.3,10.4a3.1,3.1 0,1 0,6.2,0a3.1,3.1 0,1 0,-6.2,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#10243A"
++        android:strokeWidth="1.9"
++        android:strokeLineCap="round"
++        android:pathData="M12.7 12.7l2.3 2.3" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_kill_app.xml b/res/drawable/ic_keyboard_action_kill_app.xml
+new file mode 100644
+index 0000000..3b2a23a
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_kill_app.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFB4AB"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#48120C"
++        android:strokeWidth="2.4"
++        android:strokeLineCap="round"
++        android:pathData="M7.6 7.6l8.8 8.8M16.4 7.6l-8.8 8.8" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_last_app.xml b/res/drawable/ic_keyboard_action_last_app.xml
+new file mode 100644
+index 0000000..7c2d290
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_last_app.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#F6D98A"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#392B07"
++        android:pathData="M9.2 6.2L4.4 10.6l4.8 4.4v-3.1h6.2c1.6 0 2.9 1.1 2.9 2.6v1.4h2v-1.4c0-2.7-2.1-4.9-4.9-4.9H9.2z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_launch_camera.xml b/res/drawable/ic_keyboard_action_launch_camera.xml
+new file mode 100644
+index 0000000..d127ba6
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_launch_camera.xml
+@@ -0,0 +1,30 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#B197FF"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#2A1745"
++        android:strokeWidth="2.1"
++        android:pathData="M7.8,7.4H16.2A2.8,2.8 0,0 1,19,10.2V15A2.8,2.8 0,0 1,16.2,17.8H7.8A2.8,2.8 0,0 1,5,15V10.2A2.8,2.8 0,0 1,7.8,7.4Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#2A1745"
++        android:strokeWidth="2"
++        android:strokeLineJoin="round"
++        android:pathData="M8.4 7.4l1.2-2h4.8l1.2 2" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#2A1745"
++        android:strokeWidth="2"
++        android:pathData="M9.4,12.6a2.6,2.6 0,1 0,5.2,0a2.6,2.6 0,1 0,-5.2,0Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_menu.xml b/res/drawable/ic_keyboard_action_menu.xml
+new file mode 100644
+index 0000000..24f453b
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_menu.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFB683"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#2B2118"
++        android:strokeWidth="2.1"
++        android:pathData="M8,6.4H16A2.4,2.4 0,0 1,18.4,8.8V15.2A2.4,2.4 0,0 1,16,17.6H8A2.4,2.4 0,0 1,5.6,15.2V8.8A2.4,2.4 0,0 1,8,6.4Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#2B2118"
++        android:strokeWidth="2.1"
++        android:pathData="M5.6 10h12.8M10 10v7.6" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_notifications.xml b/res/drawable/ic_keyboard_action_notifications.xml
+new file mode 100644
+index 0000000..1809de6
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_notifications.xml
+@@ -0,0 +1,23 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#B9A8FF"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#2A1745"
++        android:pathData="M7.4 15.6V10.6c0-2.6 2-4.8 4.6-4.8s4.6 2.2 4.6 4.8v5l1.4 1.4H6z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#2A1745"
++        android:strokeWidth="2"
++        android:strokeLineCap="round"
++        android:pathData="M10.3 18.4c.4.8 1 1.2 1.7 1.2s1.3-.4 1.7-1.2" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_partial_screenshot.xml b/res/drawable/ic_keyboard_action_partial_screenshot.xml
+new file mode 100644
+index 0000000..6e4b85d
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_partial_screenshot.xml
+@@ -0,0 +1,25 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#6FD6CA"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#0D3B36"
++        android:strokeWidth="2.1"
++        android:strokeLineCap="round"
++        android:pathData="M5.2 9V6.6c0-.8.6-1.4 1.4-1.4H9M15 5.2h2.4c.8 0 1.4.6 1.4 1.4V9" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#0D3B36"
++        android:strokeWidth="2"
++        android:pathData="M7.1,11.2H11.5A1.5,1.5 0,0 1,13,12.7V16.9A1.5,1.5 0,0 1,11.5,18.4H7.1A1.5,1.5 0,0 1,5.6,16.9V12.7A1.5,1.5 0,0 1,7.1,11.2Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_play_pause.xml b/res/drawable/ic_keyboard_action_play_pause.xml
+new file mode 100644
+index 0000000..070d39c
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_play_pause.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#9EE6B8"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#122B1D"
++        android:pathData="M7.6 6.2l9.6 5.8-9.6 5.8z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_recent_apps.xml b/res/drawable/ic_keyboard_action_recent_apps.xml
+new file mode 100644
+index 0000000..c598c44
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_recent_apps.xml
+@@ -0,0 +1,25 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#D9BAFD"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#2A1745"
++        android:strokeWidth="2"
++        android:pathData="M7.4,7.2H13.2A2.2,2.2 0,0 1,15.4,9.4V15.2A2.2,2.2 0,0 1,13.2,17.4H7.4A2.2,2.2 0,0 1,5.2,15.2V9.4A2.2,2.2 0,0 1,7.4,7.2Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#2A1745"
++        android:strokeWidth="2"
++        android:strokeLineCap="round"
++        android:pathData="M8.4 4.8h7.8c1.4 0 2.6 1.2 2.6 2.6v7" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_screenshot.xml b/res/drawable/ic_keyboard_action_screenshot.xml
+new file mode 100644
+index 0000000..397c175
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_screenshot.xml
+@@ -0,0 +1,25 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#6FD6CA"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#0D3B36"
++        android:strokeWidth="2.1"
++        android:strokeLineCap="round"
++        android:pathData="M5.2 9V6.6c0-.8.6-1.4 1.4-1.4H9M15 5.2h2.4c.8 0 1.4.6 1.4 1.4V9M18.8 15v2.4c0 .8-.6 1.4-1.4 1.4H15M9 18.8H6.6c-.8 0-1.4-.6-1.4-1.4V15" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#0D3B36"
++        android:strokeWidth="2"
++        android:pathData="M8.9,12a3.1,3.1 0,1 0,6.2,0a3.1,3.1 0,1 0,-6.2,0Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_search_assistant.xml b/res/drawable/ic_keyboard_action_search_assistant.xml
+new file mode 100644
+index 0000000..ee4178b
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_search_assistant.xml
+@@ -0,0 +1,25 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#9EC7FD"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#10243A"
++        android:strokeWidth="2.1"
++        android:pathData="M4.8,10.6a5.8,5.8 0,1 0,11.6,0a5.8,5.8 0,1 0,-11.6,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#10243A"
++        android:strokeWidth="2.1"
++        android:strokeLineCap="round"
++        android:pathData="M14.9 14.9l4 4" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_send_message.xml b/res/drawable/ic_keyboard_action_send_message.xml
+new file mode 100644
+index 0000000..7bf5275
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_send_message.xml
+@@ -0,0 +1,26 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#9EC7FD"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#14243B"
++        android:pathData="M5.3 6.2h13.4c1 0 1.8.8 1.8 1.8v6.7c0 1-.8 1.8-1.8 1.8h-6.5l-3.9 3c-.6.4-1.5 0-1.5-.8v-2.2h-1.5c-1 0-1.8-.8-1.8-1.8V8c0-1 .8-1.8 1.8-1.8z" />
++    <path
++        android:fillColor="#9EC7FD"
++        android:pathData="M7.7,11.3a1.1,1.1 0,1 0,2.2,0a1.1,1.1 0,1 0,-2.2,0Z" />
++    <path
++        android:fillColor="#9EC7FD"
++        android:pathData="M10.9,11.3a1.1,1.1 0,1 0,2.2,0a1.1,1.1 0,1 0,-2.2,0Z" />
++    <path
++        android:fillColor="#9EC7FD"
++        android:pathData="M14.1,11.3a1.1,1.1 0,1 0,2.2,0a1.1,1.1 0,1 0,-2.2,0Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_speed_dial.xml b/res/drawable/ic_keyboard_action_speed_dial.xml
+new file mode 100644
+index 0000000..d8d4859
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_speed_dial.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#9EE6B8"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#122B1D"
++        android:pathData="M6.5 9.8c2.8 4.4 5.3 6.9 9.7 9.7l1.9-2.1c.3-.3.7-.4 1.1-.3 1.1.4 2.3.6 3.5.6.6 0 1 .4 1 1v2.1c0 .6-.4 1-1 1-8.9 0-16-7.1-16-16 0-.6.4-1 1-1h2.1c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.5.1.4 0 .8-.3 1.1z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_split_screen.xml b/res/drawable/ic_keyboard_action_split_screen.xml
+new file mode 100644
+index 0000000..f97802e
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_split_screen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#D9BAFD"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#2A1745"
++        android:strokeWidth="2.1"
++        android:pathData="M7.6,5.6H16.4A2.4,2.4 0,0 1,18.8,8V16A2.4,2.4 0,0 1,16.4,18.4H7.6A2.4,2.4 0,0 1,5.2,16V8A2.4,2.4 0,0 1,7.6,5.6Z" />
++    <path
++        android:fillColor="#000000"
++        android:strokeColor="#2A1745"
++        android:strokeWidth="2.1"
++        android:pathData="M12 5.6v12.8" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_turn_screen_off.xml b/res/drawable/ic_keyboard_action_turn_screen_off.xml
+new file mode 100644
+index 0000000..7701132
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_turn_screen_off.xml
+@@ -0,0 +1,27 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#B9A8FF"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#2A1745"
++        android:strokeWidth="2.1"
++        android:pathData="M8.8,10.4H15.2A2.4,2.4 0,0 1,17.6,12.8V16.4A2.4,2.4 0,0 1,15.2,18.8H8.8A2.4,2.4 0,0 1,6.4,16.4V12.8A2.4,2.4 0,0 1,8.8,10.4Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#2A1745"
++        android:strokeWidth="2.1"
++        android:pathData="M8.4 10.4V8a3.6 3.6 0 0 1 7.2 0v2.4" />
++    <path
++        android:fillColor="#2A1745"
++        android:pathData="M10.8,14.4a1.2,1.2 0,1 0,2.4,0a1.2,1.2 0,1 0,-2.4,0Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_voice_search.xml b/res/drawable/ic_keyboard_action_voice_search.xml
+new file mode 100644
+index 0000000..088e536
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_voice_search.xml
+@@ -0,0 +1,25 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#9EC7FD"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#10243A"
++        android:strokeWidth="2.1"
++        android:pathData="M12,4.8H12A2.8,2.8 0,0 1,14.8,7.6V10.4A2.8,2.8 0,0 1,12,13.2H12A2.8,2.8 0,0 1,9.2,10.4V7.6A2.8,2.8 0,0 1,12,4.8Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#10243A"
++        android:strokeWidth="2.1"
++        android:strokeLineCap="round"
++        android:pathData="M7 11.4c0 2.8 2.2 5 5 5s5-2.2 5-5M12 16.4v2.5" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_volume_down.xml b/res/drawable/ic_keyboard_action_volume_down.xml
+new file mode 100644
+index 0000000..d6ecb75
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_volume_down.xml
+@@ -0,0 +1,23 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#9EC7FD"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#10243A"
++        android:pathData="M4.8 9.6h3.4l4.2-3.6v12l-4.2-3.6H4.8z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#10243A"
++        android:strokeWidth="2.1"
++        android:strokeLineCap="round"
++        android:pathData="M15.2 12h4.8" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_action_volume_up.xml b/res/drawable/ic_keyboard_action_volume_up.xml
+new file mode 100644
+index 0000000..b8b41c3
+--- /dev/null
++++ b/res/drawable/ic_keyboard_action_volume_up.xml
+@@ -0,0 +1,23 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#9EC7FD"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#10243A"
++        android:pathData="M4.8 9.6h3.4l4.2-3.6v12l-4.2-3.6H4.8z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#10243A"
++        android:strokeWidth="2"
++        android:strokeLineCap="round"
++        android:pathData="M15.2 9.2c1.6 1.5 1.6 4.1 0 5.6M17.8 7c2.8 2.7 2.8 7.3 0 10" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_check_badge.xml b/res/drawable/ic_keyboard_check_badge.xml
+new file mode 100644
+index 0000000..7eb2570
+--- /dev/null
++++ b/res/drawable/ic_keyboard_check_badge.xml
+@@ -0,0 +1,21 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#5ED6C4"
++        android:pathData="M12,1.5A10.5,10.5 0,1 1,12,22.5A10.5,10.5 0,1 1,12,1.5Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#0D2A25"
++        android:strokeWidth="2.4"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round"
++        android:pathData="M7.2,12.4L10.4,15.6L16.9,8.5" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_delete.xml b/res/drawable/ic_keyboard_delete.xml
+new file mode 100644
+index 0000000..468b09f
+--- /dev/null
++++ b/res/drawable/ic_keyboard_delete.xml
+@@ -0,0 +1,32 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFB4AB"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#48120C"
++        android:strokeWidth="2.1"
++        android:strokeLineJoin="round"
++        android:pathData="M8.3 8.2h7.4l-.6 8.4c-.1 1-.9 1.7-1.9 1.7h-2.4c-1 0-1.8-.7-1.9-1.7z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#48120C"
++        android:strokeWidth="2.1"
++        android:strokeLineCap="round"
++        android:pathData="M6.8 7.4h10.4" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#48120C"
++        android:strokeWidth="2.1"
++        android:strokeLineCap="round"
++        android:pathData="M10 7.4V6.5c0-.5.4-.9.9-.9h2.2c.5 0 .9.4.9.9v.9" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_gesture_long.xml b/res/drawable/ic_keyboard_gesture_long.xml
+new file mode 100644
+index 0000000..567afff
+--- /dev/null
++++ b/res/drawable/ic_keyboard_gesture_long.xml
+@@ -0,0 +1,26 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#D9BAFD"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#2A1745"
++        android:strokeWidth="2.1"
++        android:pathData="M12,5.6A6.4,6.4 0,1 1,12,18.4A6.4,6.4 0,1 1,12,5.6Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#2A1745"
++        android:strokeWidth="2.1"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round"
++        android:pathData="M12,8.5V12.4L14.7,14" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_gesture_short.xml b/res/drawable/ic_keyboard_gesture_short.xml
+new file mode 100644
+index 0000000..a42409e
+--- /dev/null
++++ b/res/drawable/ic_keyboard_gesture_short.xml
+@@ -0,0 +1,22 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFB683"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#2B2118"
++        android:strokeWidth="2.1"
++        android:pathData="M12,5.8A6.2,6.2 0,1 1,12,18.2A6.2,6.2 0,1 1,12,5.8Z" />
++    <path
++        android:fillColor="#2B2118"
++        android:pathData="M12,9.4A2.6,2.6 0,1 1,12,14.6A2.6,2.6 0,1 1,12,9.4Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_header_search.xml b/res/drawable/ic_keyboard_header_search.xml
+new file mode 100644
+index 0000000..dd5c129
+--- /dev/null
++++ b/res/drawable/ic_keyboard_header_search.xml
+@@ -0,0 +1,25 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#9EC7FD"
++        android:pathData="M0,12a12,12 0,1 0,24,0a12,12 0,1 0,-24,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#10243A"
++        android:strokeWidth="2.1"
++        android:pathData="M4.7,10.8a6.1,6.1 0,1 0,12.2,0a6.1,6.1 0,1 0,-12.2,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#10243A"
++        android:strokeWidth="2.1"
++        android:strokeLineCap="round"
++        android:pathData="M15.4 15.4l4.2 4.2" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_person.xml b/res/drawable/ic_keyboard_person.xml
+new file mode 100644
+index 0000000..3738573
+--- /dev/null
++++ b/res/drawable/ic_keyboard_person.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FF000000"
++        android:pathData="M12,6.1A3.2,3.2 0,1 1,12,12.5A3.2,3.2 0,1 1,12,6.1Z" />
++    <path
++        android:fillColor="#FF000000"
++        android:pathData="M12,14.8C9.2,14.8 6.9,16.5 5.7,19.6C7.2,21.2 9.5,22 12,22C14.5,22 16.8,21.2 18.3,19.6C17.1,16.5 14.8,14.8 12,14.8Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_phone.xml b/res/drawable/ic_keyboard_phone.xml
+new file mode 100644
+index 0000000..e812ac0
+--- /dev/null
++++ b/res/drawable/ic_keyboard_phone.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FF000000"
++        android:pathData="M7.2,4.8L9.4,4.2C10.2,4 11,4.4 11.3,5.1L12.4,7.7C12.6,8.3 12.5,9 12,9.4L10.7,10.5C11.9,12.5 13.5,14.1 15.5,15.3L16.6,14C17,13.5 17.7,13.3 18.3,13.6L20.9,14.7C21.7,15 22,15.8 21.8,16.6L21.2,18.8C21,19.6 20.3,20.2 19.4,20.2C12.3,20.2 6.6,14.5 6.6,7.4C6.6,6.6 7.2,5.8 8,5.6Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_quick_email.xml b/res/drawable/ic_keyboard_quick_email.xml
+new file mode 100644
+index 0000000..b9aff2a
+--- /dev/null
++++ b/res/drawable/ic_keyboard_quick_email.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#F6D98A"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#392B07"
++        android:pathData="M7.2,7H16.8C18.1255,7 19.2,8.0745 19.2,9.4V14.6C19.2,15.9255 18.1255,17 16.8,17H7.2C5.8745,17 4.8,15.9255 4.8,14.6V9.4C4.8,8.0745 5.8745,7 7.2,7Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#F6D98A"
++        android:strokeWidth="1.8"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round"
++        android:pathData="M6.2,8.8L12,13.2L17.8,8.8" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_quick_sms.xml b/res/drawable/ic_keyboard_quick_sms.xml
+new file mode 100644
+index 0000000..1b56464
+--- /dev/null
++++ b/res/drawable/ic_keyboard_quick_sms.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#9EC7FD"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#14243B"
++        android:pathData="M4.8,7.4H19.2C20.3,7.4 21.2,8.3 21.2,9.4V14.4C21.2,15.5 20.3,16.4 19.2,16.4H12.3L8.5,19.3C7.9,19.8 7,19.3 7,18.5V16.4H4.8C3.7,16.4 2.8,15.5 2.8,14.4V9.4C2.8,8.3 3.7,7.4 4.8,7.4Z" />
++    <path
++        android:fillColor="#9EC7FD"
++        android:pathData="M8.6,10.9A1,1 0,1 1,8.6,12.9A1,1 0,1 1,8.6,10.9ZM12,10.9A1,1 0,1 1,12,12.9A1,1 0,1 1,12,10.9ZM15.4,10.9A1,1 0,1 1,15.4,12.9A1,1 0,1 1,15.4,10.9Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_search.xml b/res/drawable/ic_keyboard_search.xml
+new file mode 100644
+index 0000000..3364811
+--- /dev/null
++++ b/res/drawable/ic_keyboard_search.xml
+@@ -0,0 +1,22 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#000000"
++        android:strokeWidth="2.1"
++        android:pathData="M4.4,10.8a6.4,6.4 0,1 0,12.8,0a6.4,6.4 0,1 0,-12.8,0Z" />
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="#000000"
++        android:strokeWidth="2.3"
++        android:strokeLineCap="round"
++        android:pathData="M15.7 15.7l4.7 4.7" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_app.xml b/res/drawable/ic_keyboard_shortcut_app.xml
+new file mode 100644
+index 0000000..1c94fe8
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_app.xml
+@@ -0,0 +1,26 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFF3E0"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#FF8A7A"
++        android:pathData="M5.5,5.5H10.5V10.5H5.5Z" />
++    <path
++        android:fillColor="#FFD36E"
++        android:pathData="M13.5,5.5H18.5V10.5H13.5Z" />
++    <path
++        android:fillColor="#7CC4FF"
++        android:pathData="M5.5,13.5H10.5V18.5H5.5Z" />
++    <path
++        android:fillColor="#8B7BFF"
++        android:pathData="M13.5,13.5H18.5V18.5H13.5Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_browser.xml b/res/drawable/ic_keyboard_shortcut_browser.xml
+new file mode 100644
+index 0000000..da770ca
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_browser.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#67C7FF"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M17.9,17.39C17.64,16.59 16.89,16 16,16H15V13A1,1 0,0 0,14,12H8V10H10A1,1 0,0 0,11,9V7H13A2,2 0,0 0,15,5V4.59C17.93,5.77 20,8.64 20,12C20,14.08 19.2,15.97 17.9,17.39M11,19.93C7.05,19.44 4,16.08 4,12C4,11.38 4.08,10.78 4.21,10.21L9,15V16A2,2 0,0 0,11,18M12,2A10,10 0,0 0,2,12A10,10 0,0 0,12,22A10,10 0,0 0,22,12A10,10 0,0 0,12,2Z" />
++    <path
++        android:fillColor="#5CE0B8"
++        android:pathData="M18.0,4.5A1.7,1.7 0,1 1,18.0,7.9A1.7,1.7 0,1 1,18.0,4.5Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_calendar.xml b/res/drawable/ic_keyboard_shortcut_calendar.xml
+new file mode 100644
+index 0000000..2a2a1b1
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_calendar.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FF7F8A"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M19,3H18V1H16V3H8V1H6V3H5A2,2 0,0 0,3,5V19A2,2 0,0 0,5,21H19A2,2 0,0 0,21,19V5A2,2 0,0 0,19,3M19,19H5V8H19V19Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_camera.xml b/res/drawable/ic_keyboard_shortcut_camera.xml
+new file mode 100644
+index 0000000..7ff41c8
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_camera.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#B197FF"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M4,4H7L9,2H15L17,4H20A2,2 0,0 1,22,6V18A2,2 0,0 1,20,20H4A2,2 0,0 1,2,18V6A2,2 0,0 1,4,4M12,7A5,5 0,0 0,7,12A5,5 0,0 0,12,17A5,5 0,0 0,17,12A5,5 0,0 0,12,7M12,9A3,3 0,0 1,15,12A3,3 0,0 1,12,15A3,3 0,0 1,9,12A3,3 0,0 1,12,9Z" />
++    <path
++        android:fillColor="#FFD36E"
++        android:pathData="M18.0,4.5A1.7,1.7 0,1 1,18.0,7.9A1.7,1.7 0,1 1,18.0,4.5Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_clock.xml b/res/drawable/ic_keyboard_shortcut_clock.xml
+new file mode 100644
+index 0000000..88b3db0
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_clock.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFD36E"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#7A4A00"
++        android:pathData="M12,2A10,10 0,0 1,22,12A10,10 0,0 1,12,22A10,10 0,0 1,2,12A10,10 0,0 1,12,2M12,4A8,8 0,0 0,4,12A8,8 0,0 0,12,20A8,8 0,0 0,20,12A8,8 0,0 0,12,4M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z" />
++    <path
++        android:fillColor="#FF8A7A"
++        android:pathData="M18.0,4.5A1.7,1.7 0,1 1,18.0,7.9A1.7,1.7 0,1 1,18.0,4.5Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_contacts.xml b/res/drawable/ic_keyboard_shortcut_contacts.xml
+new file mode 100644
+index 0000000..b4f60b3
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_contacts.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFB86B"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M12,4A4,4 0,0 1,16,8A4,4 0,0 1,12,12A4,4 0,0 1,8,8A4,4 0,0 1,12,4M12,14C16.42,14 20,15.79 20,18V20H4V18C4,15.79 7.58,14 12,14Z" />
++    <path
++        android:fillColor="#FF7FA8"
++        android:pathData="M18.0,4.4A1.8,1.8 0,1 1,18.0,8.0A1.8,1.8 0,1 1,18.0,4.4Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_dial.xml b/res/drawable/ic_keyboard_shortcut_dial.xml
+new file mode 100644
+index 0000000..a9f586d
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_dial.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#55D68A"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M6.62,10.79C8.06,13.62 10.38,15.94 13.21,17.38L15.41,15.18C15.69,14.9 16.08,14.82 16.43,14.93C17.55,15.3 18.75,15.5 20,15.5A1,1 0,0 1,21,16.5V20A1,1 0,0 1,20,21A17,17 0,0 1,3,4A1,1 0,0 1,4,3H7.5A1,1 0,0 1,8.5,4C8.5,5.25 8.7,6.45 9.07,7.57C9.18,7.92 9.1,8.31 8.82,8.59L6.62,10.79Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_files.xml b/res/drawable/ic_keyboard_shortcut_files.xml
+new file mode 100644
+index 0000000..b9e1662
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_files.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFC857"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#7A4A00"
++        android:pathData="M10,4H4A2,2 0,0 0,2,6V18A2,2 0,0 0,4,20H20A2,2 0,0 0,22,18V8A2,2 0,0 0,20,6H12L10,4Z" />
++    <path
++        android:fillColor="#7AC8FF"
++        android:pathData="M18.0,4.5A1.7,1.7 0,1 1,18.0,7.9A1.7,1.7 0,1 1,18.0,4.5Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_flashlight.xml b/res/drawable/ic_keyboard_shortcut_flashlight.xml
+new file mode 100644
+index 0000000..2890a22
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_flashlight.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFD36E"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#7A4A00"
++        android:pathData="M9,10L6,5H18L15,10H9M18,4H6V2H18V4M9,22V11H15V22H9Z" />
++    <path
++        android:fillColor="#FF8A7A"
++        android:pathData="M18.2,4.9A1.5,1.5 0,1 1,18.2,7.9A1.5,1.5 0,1 1,18.2,4.9Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_gallery.xml b/res/drawable/ic_keyboard_shortcut_gallery.xml
+new file mode 100644
+index 0000000..644b7d1
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_gallery.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FF9AC9"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M21,19V5A2,2 0,0 0,19,3H5A2,2 0,0 0,3,5V19A2,2 0,0 0,5,21H19A2,2 0,0 0,21,19M8.5,13.5L11,16.5L14.5,12L19,18H5L8.5,13.5Z" />
++    <path
++        android:fillColor="#FFD36E"
++        android:pathData="M17.8,4.4A1.8,1.8 0,1 1,17.8,8.0A1.8,1.8 0,1 1,17.8,4.4Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_generic.xml b/res/drawable/ic_keyboard_shortcut_generic.xml
+new file mode 100644
+index 0000000..f316af2
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_generic.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#90A4AE"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.63L12,2L9.19,8.63L2,9.24L7.46,13.97L5.82,21L12,17.27Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_lock.xml b/res/drawable/ic_keyboard_shortcut_lock.xml
+new file mode 100644
+index 0000000..0e4af13
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_lock.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#8B7BFF"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M18,8A2,2 0,0 1,20,10V20A2,2 0,0 1,18,22H6A2,2 0,0 1,4,20V10A2,2 0,0 1,6,8H7V6A5,5 0,0 1,12,1A5,5 0,0 1,17,6V8H18M12,3A3,3 0,0 0,9,6V8H15V6A3,3 0,0 0,12,3M12,17A2,2 0,0 0,14,15A2,2 0,0 0,12,13A2,2 0,0 0,10,15A2,2 0,0 0,12,17Z" />
++    <path
++        android:fillColor="#5ED6C4"
++        android:pathData="M18.2,4.5A1.7,1.7 0,1 1,18.2,7.9A1.7,1.7 0,1 1,18.2,4.5Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_mail.xml b/res/drawable/ic_keyboard_shortcut_mail.xml
+new file mode 100644
+index 0000000..1547bac
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_mail.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#7CC4FF"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M20,4H4A2,2 0,0 0,2,6V18A2,2 0,0 0,4,20H20A2,2 0,0 0,22,18V6A2,2 0,0 0,20,4M20,8L12,13L4,8V6L12,11L20,6V8Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_search.xml b/res/drawable/ic_keyboard_shortcut_search.xml
+new file mode 100644
+index 0000000..4d541e5
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_search.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#5AB8E8"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M9.5,3A6.5,6.5 0,0 1,16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0,0 1,3,9.5A6.5,6.5 0,0 1,9.5,3M9.5,5A4.5,4.5 0,0 0,5,9.5A4.5,4.5 0,0 0,9.5,14A4.5,4.5 0,0 0,14,9.5A4.5,4.5 0,0 0,9.5,5Z" />
++    <path
++        android:fillColor="#FFD36E"
++        android:pathData="M17.4,4.800000000000001A1.6,1.6 0,1 1,17.4,8.0A1.6,1.6 0,1 1,17.4,4.800000000000001Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_settings.xml b/res/drawable/ic_keyboard_shortcut_settings.xml
+new file mode 100644
+index 0000000..5fb3a1e
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_settings.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#B9A8FF"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M19.14,12.94C19.18,12.64 19.2,12.33 19.2,12C19.2,11.67 19.18,11.36 19.13,11.06L21.16,9.48C21.34,9.34 21.39,9.07 21.28,8.87L19.36,5.55C19.24,5.33 18.99,5.26 18.77,5.33L16.38,6.29C15.88,5.91 15.35,5.59 14.76,5.35L14.4,2.81C14.36,2.57 14.16,2.4 13.92,2.4H10.08C9.84,2.4 9.65,2.57 9.61,2.81L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33C5.02,5.25 4.77,5.33 4.65,5.55L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48L4.89,11.06C4.84,11.36 4.8,11.69 4.8,12C4.8,12.31 4.82,12.64 4.87,12.94L2.84,14.52C2.66,14.66 2.61,14.93 2.72,15.13L4.64,18.45C4.76,18.67 5.01,18.74 5.23,18.67L7.62,17.71C8.12,18.09 8.65,18.41 9.24,18.65L9.6,21.19C9.65,21.43 9.84,21.6 10.08,21.6H13.92C14.16,21.6 14.36,21.43 14.39,21.19L14.75,18.65C15.34,18.41 15.88,18.09 16.37,17.71L18.76,18.67C18.98,18.75 19.23,18.67 19.35,18.45L21.27,15.13C21.39,14.91 21.34,14.66 21.14,14.52L19.14,12.94M12,15.6A3.6,3.6 0,0 1,8.4,12A3.6,3.6 0,0 1,12,8.4A3.6,3.6 0,0 1,15.6,12A3.6,3.6 0,0 1,12,15.6Z" />
++    <path
++        android:fillColor="#FFD36E"
++        android:pathData="M18.6,4.2A1.8,1.8 0,1 1,18.6,7.8A1.8,1.8 0,1 1,18.6,4.2Z" />
++</vector>
+diff --git a/res/drawable/ic_keyboard_shortcut_sms.xml b/res/drawable/ic_keyboard_shortcut_sms.xml
+new file mode 100644
+index 0000000..4839f78
+--- /dev/null
++++ b/res/drawable/ic_keyboard_shortcut_sms.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#6BCBFF"
++        android:pathData="M12,0A12,12 0,1 1,12,24A12,12 0,1 1,12,0Z" />
++    <path
++        android:fillColor="#FFFFFF"
++        android:pathData="M20,3H4A2,2 0,0 0,2,5V21L5.5,17.5H20A2,2 0,0 0,22,15.5V5A2,2 0,0 0,20,3Z" />
++</vector>
+diff --git a/res/layout/dialog_keyboard_shortcut_sheet.xml b/res/layout/dialog_keyboard_shortcut_sheet.xml
+new file mode 100644
+index 0000000..9a5238c
+--- /dev/null
++++ b/res/layout/dialog_keyboard_shortcut_sheet.xml
+@@ -0,0 +1,238 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="368.84dp"
++    android:background="@drawable/bg_keyboard_sheet"
++    android:clipChildren="true"
++    android:clipToPadding="true"
++    android:orientation="vertical"
++    android:paddingTop="10dp">
++
++    <View
++        android:layout_width="32dp"
++        android:layout_height="4dp"
++        android:layout_gravity="center_horizontal"
++        android:background="@drawable/bg_keyboard_grabber" />
++
++    <LinearLayout
++        android:id="@+id/sheet_header"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:gravity="center_vertical"
++        android:minHeight="60dp"
++        android:orientation="horizontal"
++        android:paddingStart="24dp"
++        android:paddingTop="4dp"
++        android:paddingEnd="16dp"
++        android:paddingBottom="8dp">
++
++        <ImageView
++            android:id="@+id/sheet_gesture_icon"
++            android:layout_width="36dp"
++            android:layout_height="36dp"
++            android:importantForAccessibility="no"
++            android:padding="9dp"
++            android:scaleType="fitCenter" />
++
++        <LinearLayout
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_marginStart="12dp"
++            android:layout_weight="1"
++            android:orientation="vertical">
++
++            <TextView
++                android:id="@+id/sheet_title"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:ellipsize="end"
++                android:fontFamily="sans-serif-medium"
++                android:includeFontPadding="false"
++                android:lineHeight="20sp"
++                android:maxLines="1"
++                android:textColor="@color/keyboard_key_text"
++                android:textSize="16sp" />
++
++            <TextView
++                android:id="@+id/sheet_subtitle"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:layout_marginTop="2dp"
++                android:ellipsize="end"
++                android:includeFontPadding="false"
++                android:lineHeight="18sp"
++                android:maxLines="1"
++                android:textColor="@color/keyboard_meta"
++                android:textSize="14sp" />
++        </LinearLayout>
++    </LinearLayout>
++
++    <LinearLayout
++        android:id="@+id/sheet_controls"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:gravity="center_vertical"
++        android:orientation="horizontal"
++        android:paddingStart="24dp"
++        android:paddingEnd="16dp"
++        android:paddingBottom="10dp">
++
++        <ImageButton
++            android:id="@+id/sheet_search_button"
++            android:layout_width="36dp"
++            android:layout_height="36dp"
++            android:background="@drawable/bg_keyboard_search_button"
++            android:contentDescription="@string/keyboard_shortcuts_search"
++            android:padding="9dp"
++            android:scaleType="fitCenter"
++            android:src="@drawable/ic_keyboard_header_search" />
++
++        <LinearLayout
++            android:id="@+id/sheet_chips"
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_marginStart="8dp"
++            android:layout_marginEnd="8dp"
++            android:layout_weight="1"
++            android:gravity="center"
++            android:orientation="horizontal">
++
++            <TextView
++                android:id="@+id/sheet_chip_apps"
++                android:layout_width="wrap_content"
++                android:layout_height="30dp"
++                android:background="@drawable/bg_keyboard_filter_chip"
++                android:clickable="true"
++                android:focusable="true"
++                android:fontFamily="sans-serif-medium"
++                android:gravity="center"
++                android:includeFontPadding="false"
++                android:lineHeight="20sp"
++                android:paddingStart="12dp"
++                android:paddingEnd="12dp"
++                android:singleLine="true"
++                android:text="@string/keyboard_shortcuts_filter_apps"
++                android:textColor="@color/keyboard_filter_chip_text"
++                android:textSize="16sp" />
++
++            <TextView
++                android:id="@+id/sheet_chip_dial_sms"
++                android:layout_width="wrap_content"
++                android:layout_height="30dp"
++                android:layout_marginStart="6dp"
++                android:background="@drawable/bg_keyboard_filter_chip"
++                android:clickable="true"
++                android:focusable="true"
++                android:fontFamily="sans-serif-medium"
++                android:gravity="center"
++                android:includeFontPadding="false"
++                android:lineHeight="20sp"
++                android:paddingStart="12dp"
++                android:paddingEnd="12dp"
++                android:singleLine="true"
++                android:text="@string/keyboard_shortcuts_filter_dial_sms"
++                android:textColor="@color/keyboard_filter_chip_text"
++                android:textSize="16sp" />
++
++            <TextView
++                android:id="@+id/sheet_chip_device_control"
++                android:layout_width="wrap_content"
++                android:layout_height="30dp"
++                android:layout_marginStart="6dp"
++                android:background="@drawable/bg_keyboard_filter_chip"
++                android:clickable="true"
++                android:focusable="true"
++                android:fontFamily="sans-serif-medium"
++                android:gravity="center"
++                android:includeFontPadding="false"
++                android:lineHeight="20sp"
++                android:paddingStart="12dp"
++                android:paddingEnd="12dp"
++                android:singleLine="true"
++                android:text="@string/keyboard_shortcuts_filter_device_control"
++                android:textColor="@color/keyboard_filter_chip_text"
++                android:textSize="16sp" />
++        </LinearLayout>
++
++        <ImageButton
++            android:id="@+id/sheet_delete_button"
++            android:layout_width="36dp"
++            android:layout_height="36dp"
++            android:background="@drawable/bg_keyboard_delete_button"
++            android:contentDescription="@string/keyboard_shortcuts_clear"
++            android:padding="9dp"
++            android:scaleType="fitCenter"
++            android:src="@drawable/ic_keyboard_delete"
++            android:visibility="gone" />
++
++        <View
++            android:id="@+id/sheet_delete_spacer"
++            android:layout_width="36dp"
++            android:layout_height="36dp"
++            android:visibility="invisible" />
++    </LinearLayout>
++
++    <FrameLayout
++        android:id="@+id/sheet_search_wrap"
++        android:layout_width="match_parent"
++        android:layout_height="0dp"
++        android:alpha="0"
++        android:background="@color/keyboard_sheet_bg"
++        android:clipChildren="true"
++        android:clipToPadding="true"
++        android:visibility="gone">
++
++        <LinearLayout
++            android:id="@+id/sheet_search_bar"
++            android:layout_width="match_parent"
++            android:layout_height="38dp"
++            android:layout_marginStart="24dp"
++            android:layout_marginEnd="24dp"
++            android:background="@drawable/bg_keyboard_search_field"
++            android:gravity="center_vertical"
++            android:orientation="horizontal"
++            android:paddingStart="14dp"
++            android:paddingEnd="14dp">
++
++            <ImageView
++                android:layout_width="18dp"
++                android:layout_height="18dp"
++                android:importantForAccessibility="no"
++                android:src="@drawable/ic_keyboard_search"
++                android:tint="@color/keyboard_search_bg" />
++
++            <EditText
++                android:id="@+id/sheet_search_input"
++                android:layout_width="0dp"
++                android:layout_height="match_parent"
++                android:layout_marginStart="10dp"
++                android:layout_weight="1"
++                android:background="@null"
++                android:fontFamily="sans-serif-medium"
++                android:gravity="center_vertical"
++                android:hint="@string/keyboard_shortcuts_search"
++                android:imeOptions="actionSearch"
++                android:includeFontPadding="false"
++                android:inputType="text"
++                android:lineHeight="20sp"
++                android:padding="0dp"
++                android:singleLine="true"
++                android:textColor="@color/keyboard_key_text"
++                android:textColorHint="@color/keyboard_meta"
++                android:textSize="16sp" />
++        </LinearLayout>
++    </FrameLayout>
++
++    <FrameLayout
++        android:id="@+id/sheet_content"
++        android:layout_width="match_parent"
++        android:layout_height="0dp"
++        android:layout_weight="1"
++        android:background="@color/keyboard_sheet_bg"
++        android:clipChildren="true"
++        android:clipToPadding="true" />
++</LinearLayout>
+diff --git a/res/layout/fragment_keyboard_shortcuts.xml b/res/layout/fragment_keyboard_shortcuts.xml
+new file mode 100644
+index 0000000..15212ed
+--- /dev/null
++++ b/res/layout/fragment_keyboard_shortcuts.xml
+@@ -0,0 +1,41 @@
++<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/keyboard_shortcuts_scroll"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:fillViewport="true"
++    android:scrollbars="vertical">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="vertical"
++        android:paddingStart="6dp"
++        android:paddingTop="8dp"
++        android:paddingEnd="6dp"
++        android:paddingBottom="10dp">
++
++        <LinearLayout
++            android:id="@+id/short_press_section"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:orientation="vertical" />
++
++        <LinearLayout
++            android:id="@+id/long_press_section"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="2dp"
++            android:orientation="vertical" />
++
++        <TextView
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="2dp"
++            android:gravity="center"
++            android:lineSpacingMultiplier="1.15"
++            android:paddingTop="4dp"
++            android:text="@string/keyboard_shortcuts_hint"
++            android:textColor="@color/keyboard_meta"
++            android:textSize="10sp" />
++    </LinearLayout>
++</ScrollView>
+diff --git a/res/layout/keyboard_shortcut_grid_item.xml b/res/layout/keyboard_shortcut_grid_item.xml
+new file mode 100644
+index 0000000..311d8d7
+--- /dev/null
++++ b/res/layout/keyboard_shortcut_grid_item.xml
+@@ -0,0 +1,53 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="72dp"
++    android:background="?android:attr/selectableItemBackgroundBorderless"
++    android:clipChildren="true"
++    android:clipToPadding="true"
++    android:clickable="true"
++    android:focusable="true"
++    android:gravity="center_horizontal"
++    android:orientation="vertical">
++
++    <FrameLayout
++        android:id="@+id/grid_icon_wrap"
++        android:layout_width="48dp"
++        android:layout_height="48dp"
++        android:background="@drawable/bg_keyboard_grid_icon">
++
++        <ImageView
++            android:id="@+id/grid_icon"
++            android:layout_width="44dp"
++            android:layout_height="44dp"
++            android:layout_gravity="center"
++            android:importantForAccessibility="no"
++            android:scaleType="fitCenter" />
++
++        <ImageView
++            android:id="@+id/grid_check"
++            android:layout_width="18dp"
++            android:layout_height="18dp"
++            android:layout_gravity="bottom|end"
++            android:importantForAccessibility="no"
++            android:src="@drawable/ic_keyboard_check_badge"
++            android:visibility="gone" />
++    </FrameLayout>
++
++    <FrameLayout
++        android:layout_width="match_parent"
++        android:layout_height="20dp"
++        android:layout_marginTop="4dp"
++        android:clipChildren="true"
++        android:clipToPadding="true">
++
++        <org.lineageos.lineageparts.input.MarqueeLabelView
++            android:id="@+id/grid_label"
++            android:layout_width="match_parent"
++            android:layout_height="match_parent" />
++    </FrameLayout>
++</LinearLayout>
+diff --git a/res/layout/keyboard_shortcut_key.xml b/res/layout/keyboard_shortcut_key.xml
+new file mode 100644
+index 0000000..07d274d
+--- /dev/null
++++ b/res/layout/keyboard_shortcut_key.xml
+@@ -0,0 +1,33 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="41dp"
++    android:layout_height="41dp"
++    android:layout_marginStart="1dp"
++    android:layout_marginEnd="1dp"
++    android:background="@drawable/bg_keyboard_key"
++    android:clickable="true"
++    android:focusable="true">
++
++    <TextView
++        android:id="@+id/key_letter"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_gravity="center"
++        android:includeFontPadding="false"
++        android:textColor="@color/keyboard_key_letter"
++        android:textSize="28sp"
++        android:textStyle="bold" />
++
++    <ImageView
++        android:id="@+id/key_icon"
++        android:layout_width="36dp"
++        android:layout_height="36dp"
++        android:layout_gravity="center"
++        android:importantForAccessibility="no"
++        android:scaleType="fitCenter"
++        android:visibility="gone" />
++</FrameLayout>
+diff --git a/res/layout/keyboard_shortcut_section.xml b/res/layout/keyboard_shortcut_section.xml
+new file mode 100644
+index 0000000..57f2768
+--- /dev/null
++++ b/res/layout/keyboard_shortcut_section.xml
+@@ -0,0 +1,77 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:layout_marginBottom="18dp"
++    android:orientation="vertical">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:gravity="center_vertical"
++        android:minHeight="27dp"
++        android:orientation="horizontal"
++        android:paddingStart="2dp"
++        android:paddingEnd="2dp">
++
++        <ImageView
++            android:id="@+id/section_gesture_icon"
++            android:layout_width="18dp"
++            android:layout_height="18dp"
++            android:importantForAccessibility="no" />
++
++        <TextView
++            android:id="@+id/section_title"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:layout_marginStart="7dp"
++            android:includeFontPadding="false"
++            android:letterSpacing="0.04"
++            android:textAllCaps="true"
++            android:textColor="@color/keyboard_key_text"
++            android:textSize="12.5sp"
++            android:textStyle="bold" />
++
++        <TextView
++            android:id="@+id/section_desc"
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_marginStart="7dp"
++            android:layout_weight="1"
++            android:ellipsize="end"
++            android:includeFontPadding="false"
++            android:maxLines="1"
++            android:textColor="@color/keyboard_meta"
++            android:textSize="10.3sp" />
++
++        <TextView
++            android:id="@+id/section_count"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:background="@drawable/bg_keyboard_chip"
++            android:includeFontPadding="false"
++            android:paddingStart="7dp"
++            android:paddingTop="2dp"
++            android:paddingEnd="7dp"
++            android:paddingBottom="2dp"
++            android:textColor="@color/keyboard_chip_text"
++            android:textSize="9.2sp"
++            android:textStyle="bold" />
++    </LinearLayout>
++
++    <LinearLayout
++        android:id="@+id/section_keyboard"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="4dp"
++        android:background="@drawable/bg_keyboard_panel"
++        android:orientation="vertical"
++        android:paddingStart="5dp"
++        android:paddingTop="12dp"
++        android:paddingEnd="5dp"
++        android:paddingBottom="12dp" />
++</LinearLayout>
+diff --git a/res/layout/keyboard_shortcut_tile.xml b/res/layout/keyboard_shortcut_tile.xml
+new file mode 100644
+index 0000000..b01b9e6
+--- /dev/null
++++ b/res/layout/keyboard_shortcut_tile.xml
+@@ -0,0 +1,51 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="52dp"
++    android:background="@drawable/bg_keyboard_tile"
++    android:clickable="true"
++    android:focusable="true"
++    android:gravity="center_vertical"
++    android:orientation="horizontal"
++    android:paddingStart="9dp"
++    android:paddingTop="6dp"
++    android:paddingEnd="9dp"
++    android:paddingBottom="6dp">
++
++    <ImageView
++        android:id="@+id/tile_icon"
++        android:layout_width="34dp"
++        android:layout_height="34dp"
++        android:importantForAccessibility="no"
++        android:scaleType="fitCenter" />
++
++    <TextView
++        android:id="@+id/tile_label"
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="8dp"
++        android:layout_weight="1"
++        android:ellipsize="end"
++        android:fontFamily="sans-serif"
++        android:includeFontPadding="false"
++        android:lineHeight="20sp"
++        android:maxLines="1"
++        android:singleLine="true"
++        android:textColor="@color/keyboard_key_text"
++        android:textSize="16sp" />
++
++    <ImageView
++        android:id="@+id/tile_trailing"
++        android:layout_width="16dp"
++        android:layout_height="16dp"
++        android:layout_marginStart="4dp"
++        android:importantForAccessibility="no"
++        android:scaleType="fitCenter"
++        android:src="@drawable/ic_keyboard_phone"
++        android:tint="@color/keyboard_phone_icon"
++        android:visibility="gone" />
++</LinearLayout>
+diff --git a/res/values-night/colors.xml b/res/values-night/colors.xml
+new file mode 100644
+index 0000000..996c4b7
+--- /dev/null
++++ b/res/values-night/colors.xml
+@@ -0,0 +1,56 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2026 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <!-- Keyboard shortcuts -->
++    <color name="keyboard_panel_bg">#292c34</color>
++    <color name="keyboard_panel_stroke">#343946</color>
++    <color name="keyboard_key_bg">#343841</color>
++    <color name="keyboard_key_bg_top">#343841</color>
++    <color name="keyboard_key_bg_bottom">#2f333d</color>
++    <color name="keyboard_key_pressed">#3e434e</color>
++    <color name="keyboard_key_stroke">#404552</color>
++    <color name="keyboard_key_assigned_bg">#20272d</color>
++    <color name="keyboard_key_assigned_bg_top">#20272d</color>
++    <color name="keyboard_key_assigned_bg_bottom">#20272d</color>
++    <color name="keyboard_key_assigned_stroke">#65aca6</color>
++    <color name="keyboard_assigned_accent">#6fd6ca</color>
++    <color name="keyboard_key_text">#e0e2ed</color>
++    <color name="keyboard_key_letter">#e0e2ed</color>
++    <color name="keyboard_key_label">#c6ccd8</color>
++    <color name="keyboard_key_label_assigned">#6fd6ca</color>
++    <color name="keyboard_key_label_unassigned">#7c818d</color>
++    <color name="keyboard_modifier_text">#7c818d</color>
++    <color name="keyboard_info_bg">#292c34</color>
++    <color name="keyboard_info_stroke">#3b404b</color>
++    <color name="keyboard_chip_bg">#30343d</color>
++    <color name="keyboard_chip_text">#c8ccd7</color>
++    <color name="keyboard_chip_outline">#3e434f</color>
++    <color name="keyboard_chip_active_bg">#F6D98A</color>
++    <color name="keyboard_chip_active_text">#392B07</color>
++    <color name="keyboard_sheet_bg">#292c34</color>
++    <color name="keyboard_sheet_stroke">#3b404b</color>
++    <color name="keyboard_grabber">#5b6270</color>
++    <color name="keyboard_divider">#373d48</color>
++    <color name="keyboard_meta">#9b9da7</color>
++    <color name="keyboard_sheet_label">#c6ccd8</color>
++    <color name="keyboard_search_bg">#9EC7FD</color>
++    <color name="keyboard_search_stroke">#B7DCFF</color>
++    <color name="keyboard_search_icon">#10243A</color>
++    <color name="keyboard_search_field_bg">#1f232b</color>
++    <color name="keyboard_search_field_stroke">#404857</color>
++    <color name="keyboard_delete_bg">#FFB4AB</color>
++    <color name="keyboard_delete_stroke">#FFD1CB</color>
++    <color name="keyboard_delete_icon">#48120C</color>
++    <color name="keyboard_grid_item_bg">#20262e</color>
++    <color name="keyboard_grid_item_stroke">#3b4350</color>
++    <color name="keyboard_tile_bg">#30343e</color>
++    <color name="keyboard_tile_stroke">#3d4450</color>
++    <color name="keyboard_tile_pressed">#383d48</color>
++    <color name="keyboard_phone_icon">#9EC7FD</color>
++    <color name="keyboard_danger">#f2b8b5</color>
++    <color name="keyboard_danger_sub">#c79b99</color>
++    <color name="keyboard_chevron">#8A96A8</color>
++</resources>
+diff --git a/res/values/colors.xml b/res/values/colors.xml
+index 170852c..1455e37 100644
+--- a/res/values/colors.xml
++++ b/res/values/colors.xml
+@@ -12,4 +12,54 @@
+     <color name="trust_status_good">#36B37E</color>
+     <color name="trust_status_poor">#FFAB00</color>
+     <color name="trust_status_bad">#FF5630</color>
++
++    <!-- Keyboard shortcuts -->
++    <color name="keyboard_panel_bg">#F2F4F8</color>
++    <color name="keyboard_panel_stroke">#DDE2EA</color>
++    <color name="keyboard_key_bg">#FFFFFF</color>
++    <color name="keyboard_key_bg_top">#FFFFFF</color>
++    <color name="keyboard_key_bg_bottom">#F5F7FA</color>
++    <color name="keyboard_key_pressed">#E4EAF3</color>
++    <color name="keyboard_key_stroke">#C9D2DE</color>
++    <color name="keyboard_key_assigned_bg">#E3F7F3</color>
++    <color name="keyboard_key_assigned_bg_top">#E3F7F3</color>
++    <color name="keyboard_key_assigned_bg_bottom">#D3F1EB</color>
++    <color name="keyboard_key_assigned_stroke">#5FCFC2</color>
++    <color name="keyboard_assigned_accent">#0F8F86</color>
++    <color name="keyboard_key_text">#1A1D22</color>
++    <color name="keyboard_key_letter">#1A1D22</color>
++    <color name="keyboard_key_label">#3A4450</color>
++    <color name="keyboard_key_label_assigned">#0E6B63</color>
++    <color name="keyboard_key_label_unassigned">#8A94A3</color>
++    <color name="keyboard_modifier_text">#7A8595</color>
++    <color name="keyboard_info_bg">#FFFFFF</color>
++    <color name="keyboard_info_stroke">#D8DEE8</color>
++    <color name="keyboard_chip_bg">#E7EBF2</color>
++    <color name="keyboard_chip_text">#48515E</color>
++    <color name="keyboard_chip_outline">#C4CCD8</color>
++    <color name="keyboard_chip_active_bg">#F6D98A</color>
++    <color name="keyboard_chip_active_text">#392B07</color>
++    <color name="keyboard_sheet_bg">#FFFFFF</color>
++    <color name="keyboard_sheet_stroke">#D8DEE8</color>
++    <color name="keyboard_grabber">#AAB2BE</color>
++    <color name="keyboard_divider">#E1E6EE</color>
++    <color name="keyboard_meta">#66707E</color>
++    <color name="keyboard_sheet_label">#3A4450</color>
++    <color name="keyboard_search_bg">#9EC7FD</color>
++    <color name="keyboard_search_stroke">#B7DCFF</color>
++    <color name="keyboard_search_icon">#10243A</color>
++    <color name="keyboard_search_field_bg">#F2F5FA</color>
++    <color name="keyboard_search_field_stroke">#C9D2DE</color>
++    <color name="keyboard_delete_bg">#FFB4AB</color>
++    <color name="keyboard_delete_stroke">#FFD1CB</color>
++    <color name="keyboard_delete_icon">#48120C</color>
++    <color name="keyboard_grid_item_bg">#EEF2F8</color>
++    <color name="keyboard_grid_item_stroke">#D8DEE8</color>
++    <color name="keyboard_tile_bg">#F0F3F8</color>
++    <color name="keyboard_tile_stroke">#D8DEE8</color>
++    <color name="keyboard_tile_pressed">#E4EAF3</color>
++    <color name="keyboard_phone_icon">#2F6FB5</color>
++    <color name="keyboard_danger">#B3261E</color>
++    <color name="keyboard_danger_sub">#8E5A5A</color>
++    <color name="keyboard_chevron">#7D8796</color>
+ </resources>
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 17bcd6e..1873c07 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -216,6 +216,8 @@
+     <string name="hardware_keys_action_partial_screenshot">Partial screenshot</string>
+     <string name="hardware_keys_action_cycle_ringer_mode">Cycle ringer mode</string>
+     <string name="hardware_keys_action_custom_app">Custom app</string>
++    <string name="hardware_keys_action_flashlight">Toggle flashlight</string>
++    <string name="hardware_keys_action_new_calendar_event">New calendar event</string>
+     <string name="hardware_keys_action_home_screen">Home screen</string>
+     <string name="hardware_keys_action_volume_up">Volume up</string>
+     <string name="hardware_keys_action_volume_down">Volume down</string>
+@@ -224,6 +226,39 @@
+     <string name="hardware_keys_action_open_notifications">Open notifications</string>
+     <string name="hardware_keys_custom_app_summary_format">Custom App: %1$s</string>
+     <string name="hardware_keys_custom_app_none">None</string>
++    <string name="keyboard_shortcuts_title">Keyboard shortcuts</string>
++    <string name="keyboard_shortcuts_summary">Set what each letter does with the Speed key or on the home screen</string>
++    <string name="keyboard_shortcuts_short_press">Short press</string>
++    <string name="keyboard_shortcuts_long_press">Long press</string>
++    <string name="keyboard_shortcuts_action_speed_dial">Speed dial</string>
++    <string name="keyboard_shortcuts_action_send_message">Send message</string>
++    <string name="keyboard_shortcuts_clear">Remove shortcut</string>
++    <string name="keyboard_shortcuts_none">Not set</string>
++    <string name="keyboard_shortcuts_message_text">Text message</string>
++    <string name="keyboard_shortcuts_message_email">Email</string>
++    <string name="keyboard_shortcuts_no_picker">No app available to pick a contact</string>
++    <string name="keyboard_shortcuts_summary_dial">Dial %1$s</string>
++    <string name="keyboard_shortcuts_summary_sms">Message %1$s</string>
++    <string name="keyboard_shortcuts_summary_mail">Email %1$s</string>
++    <string name="keyboard_shortcuts_compose_email">Compose email</string>
++    <string name="keyboard_shortcuts_section_desc_short">Home tap · Speed + tap</string>
++    <string name="keyboard_shortcuts_section_desc_long">Home hold · Speed + hold</string>
++    <string name="keyboard_shortcuts_count_set">%1$d set</string>
++    <string name="keyboard_shortcuts_gesture_title">%1$s · %2$s</string>
++    <string name="keyboard_shortcuts_hint">Tap a key to assign a shortcut · Speed + letter works everywhere</string>
++    <string name="keyboard_shortcuts_key_description">%1$s, %2$s, %3$s</string>
++    <string name="keyboard_shortcuts_unassigned">Unassigned</string>
++    <string name="keyboard_shortcuts_currently">Currently: %1$s</string>
++    <string name="keyboard_shortcuts_search">Search shortcuts</string>
++    <string name="keyboard_shortcuts_filter_apps">Apps</string>
++    <string name="keyboard_shortcuts_filter_dial_sms">Dial &amp; SMS</string>
++    <string name="keyboard_shortcuts_filter_device_control">Device control</string>
++    <string name="keyboard_shortcuts_quick_send_sms">Send an SMS</string>
++    <string name="keyboard_shortcuts_quick_send_email">Send an Email</string>
++    <string name="keyboard_shortcuts_contacts_header">Contacts for direct dial</string>
++    <string name="keyboard_shortcuts_no_contacts">No contacts available</string>
++    <string name="keyboard_shortcuts_no_results">No shortcuts found</string>
++    <string name="keyboard_shortcuts_contacts_permission">Allow contacts access to list contacts</string>
+     <string name="camera_sleep_on_release_title">Screen peek</string>
+     <string name="camera_sleep_on_release_summary">A half press will keep the screen on only while the button is held down</string>
+     <string name="camera_launch_title">Launch camera</string>
+diff --git a/res/xml/button_settings.xml b/res/xml/button_settings.xml
+index 30c0ae7..e7c42ed 100644
+--- a/res/xml/button_settings.xml
++++ b/res/xml/button_settings.xml
+@@ -155,6 +155,13 @@
+             android:entryValues="@array/blackberry_key_function_action_values"
+             android:persistent="false" />
+ 
++        <Preference
++            android:key="keyboard_shortcuts"
++            android:title="@string/keyboard_shortcuts_title"
++            android:summary="@string/keyboard_shortcuts_summary"
++            android:persistent="false"
++            android:fragment="org.lineageos.lineageparts.input.KeyboardShortcutsSettings" />
++
+     </PreferenceCategory>
+ 
+     <PreferenceCategory
+diff --git a/src/org/lineageos/lineageparts/input/ButtonSettings.java b/src/org/lineageos/lineageparts/input/ButtonSettings.java
+index 044d642..6ed2abb 100644
+--- a/src/org/lineageos/lineageparts/input/ButtonSettings.java
++++ b/src/org/lineageos/lineageparts/input/ButtonSettings.java
+@@ -128,6 +128,7 @@ public class ButtonSettings extends SettingsPreferenceFragment
+     private static final String CATEGORY_FUNCTION = "function_key";
+     private static final String CATEGORY_CONVENIENCE = "convenience_key";
+     private static final String KEY_CONVENIENCE_WAKE_SCREEN = "convenience_wake_screen";
++    private static final String KEY_KEYBOARD_SHORTCUTS = "keyboard_shortcuts";
+ 
+     /**
+      * Each button preference, the setting holding its action, and the setting holding the
+@@ -1359,6 +1360,7 @@ public class ButtonSettings extends SettingsPreferenceFragment
+                 result.add(CATEGORY_FUNCTION);
+                 result.add(CATEGORY_CONVENIENCE);
+                 result.add(KEY_CONVENIENCE_WAKE_SCREEN);
++                result.add(KEY_KEYBOARD_SHORTCUTS);
+                 for (String[] trigger : BLACKBERRY_ACTION_TRIGGERS) {
+                     result.add(trigger[0]);
+                 }
+diff --git a/src/org/lineageos/lineageparts/input/KeyboardShortcutsSettings.java b/src/org/lineageos/lineageparts/input/KeyboardShortcutsSettings.java
+new file mode 100644
+index 0000000..a9ef3be
+--- /dev/null
++++ b/src/org/lineageos/lineageparts/input/KeyboardShortcutsSettings.java
+@@ -0,0 +1,1565 @@
++/*
++ * SPDX-FileCopyrightText: 2026 The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.lineageparts.input;
++
++import android.animation.Animator;
++import android.animation.AnimatorListenerAdapter;
++import android.animation.ValueAnimator;
++import android.app.Activity;
++import android.app.Dialog;
++import android.content.ActivityNotFoundException;
++import android.content.ComponentName;
++import android.content.ContentResolver;
++import android.content.Context;
++import android.content.Intent;
++import android.content.pm.ActivityInfo;
++import android.content.pm.ApplicationInfo;
++import android.content.pm.PackageManager;
++import android.content.pm.ResolveInfo;
++import android.database.ContentObserver;
++import android.database.Cursor;
++import android.graphics.Typeface;
++import android.graphics.drawable.ColorDrawable;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.net.Uri;
++import android.os.Bundle;
++import android.os.Handler;
++import android.os.Looper;
++import android.os.UserHandle;
++import android.provider.ContactsContract.CommonDataKinds.Email;
++import android.provider.ContactsContract.CommonDataKinds.Phone;
++import android.provider.Settings;
++import android.text.Editable;
++import android.text.TextUtils;
++import android.text.TextWatcher;
++import android.util.Log;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.LayoutInflater;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.Window;
++import android.view.WindowManager;
++import android.view.animation.PathInterpolator;
++import android.view.inputmethod.InputMethodManager;
++import android.widget.EditText;
++import android.widget.FrameLayout;
++import android.widget.ImageButton;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.ScrollView;
++import android.widget.TextView;
++import android.widget.Toast;
++
++import androidx.annotation.NonNull;
++import androidx.annotation.Nullable;
++import androidx.appcompat.app.AlertDialog;
++import androidx.fragment.app.Fragment;
++
++import lineageos.providers.LineageSettings;
++
++import org.lineageos.internal.util.BlackBerryKeys;
++import org.lineageos.internal.util.DeviceKeysConstants;
++import org.lineageos.internal.util.PhysicalKeyboardLayout;
++import org.lineageos.lineageparts.R;
++
++import java.util.ArrayList;
++import java.util.Comparator;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Locale;
++import java.util.Set;
++
++public class KeyboardShortcutsSettings extends Fragment {
++    private static final String TAG = "KeyboardShortcuts";
++    private static final String STATE_PENDING_LETTER = "pending_letter";
++    private static final String STATE_PENDING_GESTURE = "pending_gesture";
++    private static final int REQUEST_PICK_DIAL = 1;
++    private static final int REQUEST_PICK_SMS = 2;
++    private static final int REQUEST_PICK_MAIL = 3;
++
++    private static final String[] ROWS_QWERTY = {
++            "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"
++    };
++    private static final String[] ROWS_AZERTY = {
++            "AZERTYUIOP", "QSDFGHJKL", "WXCVBNM"
++    };
++    private static final String[] ROWS_QWERTZ = {
++            "QWERTZUIOP", "ASDFGHJKL", "YXCVBNM"
++    };
++
++    private static final int GRID_COLUMNS = 4;
++    private static final int GRID_ITEM_HEIGHT_DP = 72;
++    private static final int GRID_ROW_GAP_DP = 8;
++    private static final int GRID_COLUMN_GAP_DP = 8;
++    private static final int GRID_PADDING_HORIZONTAL_DP = 18;
++    private static final int GRID_PADDING_TOP_DP = 8;
++    private static final int GRID_PADDING_BOTTOM_DP = 8;
++
++    private static final int DIAL_COLUMNS = 2;
++    private static final int TILE_HEIGHT_DP = 52;
++    private static final int TILE_GAP_DP = 8;
++    private static final int DIAL_PADDING_HORIZONTAL_DP = 20;
++    private static final int CONTACT_PADDING_TOP_DP = 4;
++    private static final int CONTACT_PADDING_BOTTOM_DP = 12;
++    private static final int MAX_CONTACTS = 200;
++
++    private static final int SEARCH_WRAP_HEIGHT_DP = 48;
++    private static final long SEARCH_ANIMATION_DURATION_MS = 360L;
++    private static final float SHEET_HEIGHT_DP = 368.84f;
++
++    private static final int SPECIAL_NONE = 0;
++    private static final int SPECIAL_SPEED_DIAL = 1;
++    private static final int SPECIAL_SEND_MESSAGE = 2;
++
++    private static final int[][] AVATAR_COLORS = {
++            { 0xFFFFB683, 0xFF3B2414 },
++            { 0xFF9EC7FD, 0xFF14243B },
++            { 0xFFD9BAFD, 0xFF2A1745 },
++            { 0xFF9EE6B8, 0xFF122B1D },
++            { 0xFFFFB4AB, 0xFF48120C },
++            { 0xFFF6D98A, 0xFF392B07 },
++            { 0xFF79D7E8, 0xFF12323A },
++            { 0xFFFF9AC9, 0xFF3A1028 }
++    };
++
++    private final List<SectionHolder> mSections = new ArrayList<>();
++    private int mPendingLetterIndex = -1;
++    private BlackBerryKeys.Gesture mPendingGesture = BlackBerryKeys.Gesture.SHORT_PRESS;
++    private ContentObserver mLayoutObserver;
++
++    private enum Filter {
++        APPS,
++        DIAL_SMS,
++        DEVICE_CONTROL
++    }
++
++    private static final class SectionHolder {
++        final BlackBerryKeys.Gesture gesture;
++        final ImageView gestureIcon;
++        final TextView title;
++        final TextView desc;
++        final TextView count;
++        final LinearLayout keyboard;
++
++        SectionHolder(BlackBerryKeys.Gesture gesture, View root) {
++            this.gesture = gesture;
++            gestureIcon = root.findViewById(R.id.section_gesture_icon);
++            title = root.findViewById(R.id.section_title);
++            desc = root.findViewById(R.id.section_desc);
++            count = root.findViewById(R.id.section_count);
++            keyboard = root.findViewById(R.id.section_keyboard);
++        }
++    }
++
++    private static final class GridEntry {
++        final CharSequence label;
++        final Drawable icon;
++        @Nullable
++        final String descriptor;
++        final int specialAction;
++        final boolean assigned;
++
++        GridEntry(CharSequence label, Drawable icon, @Nullable String descriptor,
++                int specialAction, boolean assigned) {
++            this.label = label;
++            this.icon = icon;
++            this.descriptor = descriptor;
++            this.specialAction = specialAction;
++            this.assigned = assigned;
++        }
++    }
++
++    private static final class ContactEntry {
++        final String name;
++        final String number;
++
++        ContactEntry(String name, String number) {
++            this.name = name;
++            this.number = number;
++        }
++    }
++
++    @Override
++    public void onCreate(@Nullable Bundle savedInstanceState) {
++        super.onCreate(savedInstanceState);
++        if (savedInstanceState != null) {
++            mPendingLetterIndex = savedInstanceState.getInt(STATE_PENDING_LETTER, -1);
++            final int gestureOrdinal = savedInstanceState.getInt(STATE_PENDING_GESTURE,
++                    BlackBerryKeys.Gesture.SHORT_PRESS.ordinal());
++            final BlackBerryKeys.Gesture[] gestures = BlackBerryKeys.Gesture.values();
++            mPendingGesture = gestureOrdinal >= 0 && gestureOrdinal < gestures.length
++                    ? gestures[gestureOrdinal] : BlackBerryKeys.Gesture.SHORT_PRESS;
++        }
++    }
++
++    @Override
++    public void onSaveInstanceState(@NonNull Bundle outState) {
++        super.onSaveInstanceState(outState);
++        outState.putInt(STATE_PENDING_LETTER, mPendingLetterIndex);
++        outState.putInt(STATE_PENDING_GESTURE, mPendingGesture.ordinal());
++    }
++
++    @Override
++    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
++            @Nullable Bundle savedInstanceState) {
++        final View root = inflater.inflate(R.layout.fragment_keyboard_shortcuts,
++                container, false);
++        final LinearLayout shortContainer = root.findViewById(R.id.short_press_section);
++        final LinearLayout longContainer = root.findViewById(R.id.long_press_section);
++        addSection(inflater, shortContainer, BlackBerryKeys.Gesture.SHORT_PRESS);
++        addSection(inflater, longContainer, BlackBerryKeys.Gesture.LONG_PRESS);
++        return root;
++    }
++
++    @Override
++    public void onResume() {
++        super.onResume();
++        final ContentResolver resolver = requireContext().getContentResolver();
++        if (mLayoutObserver == null) {
++            mLayoutObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
++                @Override
++                public void onChange(boolean selfChange, Uri uri) {
++                    refreshAll();
++                }
++            };
++        }
++        resolver.registerContentObserver(Settings.Secure.getUriFor(
++                PhysicalKeyboardLayout.SETTING_PHYSICAL_KEYBOARD_LAYOUT),
++                false, mLayoutObserver);
++        refreshAll();
++    }
++
++    @Override
++    public void onPause() {
++        super.onPause();
++        if (mLayoutObserver != null) {
++            requireContext().getContentResolver().unregisterContentObserver(mLayoutObserver);
++        }
++    }
++
++    private void addSection(LayoutInflater inflater, LinearLayout container,
++            BlackBerryKeys.Gesture gesture) {
++        final View section = inflater.inflate(R.layout.keyboard_shortcut_section,
++                container, false);
++        final SectionHolder holder = new SectionHolder(gesture, section);
++        final boolean shortPress = gesture == BlackBerryKeys.Gesture.SHORT_PRESS;
++        holder.gestureIcon.setImageResource(shortPress
++                ? R.drawable.ic_keyboard_gesture_short
++                : R.drawable.ic_keyboard_gesture_long);
++        holder.title.setText(shortPress
++                ? R.string.keyboard_shortcuts_short_press
++                : R.string.keyboard_shortcuts_long_press);
++        holder.desc.setText(shortPress
++                ? R.string.keyboard_shortcuts_section_desc_short
++                : R.string.keyboard_shortcuts_section_desc_long);
++        container.addView(section);
++        mSections.add(holder);
++    }
++
++    private void refreshAll() {
++        if (!isAdded() || getView() == null || mSections.isEmpty()) {
++            return;
++        }
++        final Context context = requireContext();
++        final int layout = PhysicalKeyboardLayout.getActiveLayout(context);
++        for (SectionHolder holder : mSections) {
++            renderSection(holder, layout);
++        }
++    }
++
++    private static String[] rowsForLayout(int layout) {
++        switch (layout) {
++            case PhysicalKeyboardLayout.LAYOUT_AZERTY:
++                return ROWS_AZERTY;
++            case PhysicalKeyboardLayout.LAYOUT_QWERTZ:
++                return ROWS_QWERTZ;
++            default:
++                return ROWS_QWERTY;
++        }
++    }
++
++    private void renderSection(SectionHolder holder, int layout) {
++        int assigned = 0;
++        for (int i = 0; i < BlackBerryKeys.KEYBOARD_SHORTCUT_COUNT; i++) {
++            if (getShortcut(i, holder.gesture) != null) {
++                assigned++;
++            }
++        }
++        holder.count.setText(getString(R.string.keyboard_shortcuts_count_set, assigned));
++        holder.keyboard.removeAllViews();
++
++        final String[] rows = rowsForLayout(layout);
++        for (String letters : rows) {
++            addLetterRow(holder, letters);
++        }
++    }
++
++    private void addLetterRow(SectionHolder holder, String letters) {
++        final Context context = requireContext();
++        final LinearLayout row = new LinearLayout(context);
++        row.setOrientation(LinearLayout.HORIZONTAL);
++        row.setGravity(Gravity.CENTER);
++        row.setLayoutParams(new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
++        for (int i = 0; i < letters.length(); i++) {
++            row.addView(createKey(holder, letters.charAt(i), row));
++        }
++        holder.keyboard.addView(row);
++    }
++
++    private View createKey(SectionHolder holder, char letter, LinearLayout row) {
++        final Context context = requireContext();
++        final View key = LayoutInflater.from(context).inflate(
++                R.layout.keyboard_shortcut_key, row, false);
++        final TextView letterView = key.findViewById(R.id.key_letter);
++        final ImageView iconView = key.findViewById(R.id.key_icon);
++        final int index = letter - 'A';
++        final String descriptor = getShortcut(index, holder.gesture);
++        final boolean shortPress = holder.gesture == BlackBerryKeys.Gesture.SHORT_PRESS;
++        final String gestureLabel = getString(shortPress
++                ? R.string.keyboard_shortcuts_short_press
++                : R.string.keyboard_shortcuts_long_press);
++        final CharSequence summary;
++        if (descriptor != null) {
++            key.setBackgroundResource(R.drawable.bg_keyboard_key_assigned);
++            final Drawable icon = getShortcutIcon(descriptor);
++            if (icon != null) {
++                iconView.setImageDrawable(icon);
++                iconView.setVisibility(View.VISIBLE);
++                letterView.setVisibility(View.GONE);
++            } else {
++                letterView.setText(String.valueOf(letter));
++                letterView.setVisibility(View.VISIBLE);
++                iconView.setVisibility(View.GONE);
++            }
++            summary = getSummary(index, holder.gesture);
++        } else {
++            key.setBackgroundResource(R.drawable.bg_keyboard_key);
++            letterView.setText(String.valueOf(letter));
++            letterView.setVisibility(View.VISIBLE);
++            iconView.setVisibility(View.GONE);
++            summary = getString(R.string.keyboard_shortcuts_none);
++        }
++        key.setContentDescription(getString(R.string.keyboard_shortcuts_key_description,
++                String.valueOf(letter), gestureLabel, summary));
++        key.setOnClickListener(v -> showShortcutActions(index, holder.gesture));
++        return key;
++    }
++
++    private int dp(int value) {
++        return Math.round(value * getResources().getDisplayMetrics().density);
++    }
++
++    private int sp(int value) {
++        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value,
++                getResources().getDisplayMetrics()));
++    }
++
++    private String getShortcut(int index, BlackBerryKeys.Gesture gesture) {
++        final String value = BlackBerryKeys.getKeyboardShortcut(
++                requireContext().getContentResolver(), index, gesture,
++                UserHandle.USER_CURRENT);
++        return value != null && BlackBerryKeys.isValidKeyboardShortcut(value) ? value : null;
++    }
++
++    private void setShortcut(int index, BlackBerryKeys.Gesture gesture,
++            @Nullable String descriptor) {
++        LineageSettings.System.putStringForUser(requireContext().getContentResolver(),
++                BlackBerryKeys.keyboardShortcutSetting(index, gesture),
++                descriptor == null ? "" : descriptor, UserHandle.USER_CURRENT);
++        refreshAll();
++    }
++
++    private CharSequence getSummary(int index, BlackBerryKeys.Gesture gesture) {
++        final String descriptor = getShortcut(index, gesture);
++        if (descriptor == null) {
++            return getString(R.string.keyboard_shortcuts_none);
++        }
++        final int separator = descriptor.indexOf(':');
++        if (separator <= 0) {
++            return getString(R.string.keyboard_shortcuts_none);
++        }
++        final String type = descriptor.substring(0, separator);
++        final String value = descriptor.substring(separator + 1);
++        switch (type) {
++            case BlackBerryKeys.SHORTCUT_TYPE_APP:
++                return getAppLabel(value);
++            case BlackBerryKeys.SHORTCUT_TYPE_DIAL:
++                return getString(R.string.keyboard_shortcuts_summary_dial, value);
++            case BlackBerryKeys.SHORTCUT_TYPE_SMS:
++                return getString(R.string.keyboard_shortcuts_summary_sms, value);
++            case BlackBerryKeys.SHORTCUT_TYPE_MAIL:
++                return value.isEmpty()
++                        ? getString(R.string.keyboard_shortcuts_compose_email)
++                        : getString(R.string.keyboard_shortcuts_summary_mail, value);
++            case BlackBerryKeys.SHORTCUT_TYPE_ACTION:
++                return getActionLabel(value);
++            default:
++                return getString(R.string.keyboard_shortcuts_none);
++        }
++    }
++
++    private CharSequence getAppLabel(String flat) {
++        final ComponentName component = ComponentName.unflattenFromString(flat);
++        if (component == null) {
++            return getString(R.string.keyboard_shortcuts_none);
++        }
++        final PackageManager pm = requireContext().getPackageManager();
++        final Intent intent = new Intent(Intent.ACTION_MAIN)
++                .addCategory(Intent.CATEGORY_LAUNCHER)
++                .setComponent(component);
++        final ResolveInfo info = pm.resolveActivity(intent, 0);
++        return info != null ? info.loadLabel(pm) : component.getPackageName();
++    }
++
++    private CharSequence getActionLabel(String name) {
++        if (BlackBerryKeys.SHORTCUT_ACTION_FLASHLIGHT.equals(name)) {
++            return getString(R.string.hardware_keys_action_flashlight);
++        }
++        if (BlackBerryKeys.SHORTCUT_ACTION_NEW_CALENDAR_EVENT.equals(name)) {
++            return getString(R.string.hardware_keys_action_new_calendar_event);
++        }
++        final DeviceKeysConstants.Action action;
++        try {
++            action = DeviceKeysConstants.Action.valueOf(name);
++        } catch (IllegalArgumentException e) {
++            return getString(R.string.keyboard_shortcuts_none);
++        }
++        final String[] entries = getResources().getStringArray(
++                R.array.hardware_keys_action_entries);
++        final String[] values = getResources().getStringArray(
++                R.array.hardware_keys_action_values);
++        final String ordinal = Integer.toString(action.ordinal());
++        for (int i = 0; i < values.length && i < entries.length; i++) {
++            if (ordinal.equals(values[i])) {
++                return entries[i];
++            }
++        }
++        return getString(R.string.keyboard_shortcuts_none);
++    }
++
++    private Drawable getShortcutIcon(String descriptor) {
++        final int separator = descriptor.indexOf(':');
++        if (separator <= 0) {
++            return requireContext().getDrawable(R.drawable.ic_keyboard_shortcut_generic);
++        }
++        final String type = descriptor.substring(0, separator);
++        final String value = descriptor.substring(separator + 1);
++        switch (type) {
++            case BlackBerryKeys.SHORTCUT_TYPE_APP:
++                return getAppShortcutIcon(value);
++            case BlackBerryKeys.SHORTCUT_TYPE_DIAL:
++                return requireContext().getDrawable(R.drawable.ic_keyboard_shortcut_dial);
++            case BlackBerryKeys.SHORTCUT_TYPE_SMS:
++                return requireContext().getDrawable(R.drawable.ic_keyboard_shortcut_sms);
++            case BlackBerryKeys.SHORTCUT_TYPE_MAIL:
++                return requireContext().getDrawable(R.drawable.ic_keyboard_shortcut_mail);
++            case BlackBerryKeys.SHORTCUT_TYPE_ACTION:
++                return requireContext().getDrawable(getActionIconRes(value));
++            default:
++                return requireContext().getDrawable(R.drawable.ic_keyboard_shortcut_generic);
++        }
++    }
++
++    private Drawable getAppShortcutIcon(String flat) {
++        final Context context = requireContext();
++        final ComponentName component = ComponentName.unflattenFromString(flat);
++        if (component == null) {
++            return context.getDrawable(R.drawable.ic_keyboard_shortcut_app);
++        }
++        final int knownIcon = getKnownPackageIcon(component.getPackageName());
++        if (knownIcon != 0) {
++            return context.getDrawable(knownIcon);
++        }
++        try {
++            final Drawable icon = context.getPackageManager().getActivityIcon(component);
++            if (icon != null) {
++                return icon;
++            }
++        } catch (PackageManager.NameNotFoundException e) {
++            Log.d(TAG, "No icon for " + component);
++        }
++        return context.getDrawable(R.drawable.ic_keyboard_shortcut_app);
++    }
++
++    private static int getKnownPackageIcon(String pkg) {
++        if (pkg.contains("settings")) {
++            return R.drawable.ic_keyboard_shortcut_settings;
++        }
++        if (pkg.contains("contacts")) {
++            return R.drawable.ic_keyboard_shortcut_contacts;
++        }
++        if (pkg.contains("calendar") || pkg.contains("etar")) {
++            return R.drawable.ic_keyboard_shortcut_calendar;
++        }
++        if (pkg.contains("dialer") || pkg.contains("phone")) {
++            return R.drawable.ic_keyboard_shortcut_dial;
++        }
++        if (pkg.contains("messaging") || pkg.contains("mms")) {
++            return R.drawable.ic_keyboard_shortcut_sms;
++        }
++        if (pkg.contains("camera")) {
++            return R.drawable.ic_keyboard_shortcut_camera;
++        }
++        if (pkg.contains("deskclock") || pkg.contains("clock")) {
++            return R.drawable.ic_keyboard_shortcut_clock;
++        }
++        if (pkg.contains("gallery")) {
++            return R.drawable.ic_keyboard_shortcut_gallery;
++        }
++        if (pkg.contains("documentsui") || pkg.contains("file")) {
++            return R.drawable.ic_keyboard_shortcut_files;
++        }
++        if (pkg.contains("chrome") || pkg.contains("jelly")
++                || pkg.contains("browser")) {
++            return R.drawable.ic_keyboard_shortcut_browser;
++        }
++        if (pkg.contains("email") || pkg.contains("mail")) {
++            return R.drawable.ic_keyboard_shortcut_mail;
++        }
++        return 0;
++    }
++
++    private static int getActionIconRes(String name) {
++        if (BlackBerryKeys.SHORTCUT_ACTION_FLASHLIGHT.equals(name)) {
++            return R.drawable.ic_keyboard_action_flashlight;
++        }
++        if (BlackBerryKeys.SHORTCUT_ACTION_NEW_CALENDAR_EVENT.equals(name)) {
++            return R.drawable.ic_keyboard_action_calendar;
++        }
++        if (name == null) {
++            return R.drawable.ic_keyboard_action_generic;
++        }
++        try {
++            final DeviceKeysConstants.Action action =
++                    DeviceKeysConstants.Action.valueOf(name);
++            switch (action) {
++                case MENU:
++                    return R.drawable.ic_keyboard_action_menu;
++                case APP_SWITCH:
++                    return R.drawable.ic_keyboard_action_recent_apps;
++                case SEARCH:
++                    return R.drawable.ic_keyboard_action_search_assistant;
++                case VOICE_SEARCH:
++                    return R.drawable.ic_keyboard_action_voice_search;
++                case IN_APP_SEARCH:
++                    return R.drawable.ic_keyboard_action_in_app_search;
++                case LAUNCH_CAMERA:
++                    return R.drawable.ic_keyboard_action_launch_camera;
++                case SLEEP:
++                    return R.drawable.ic_keyboard_action_turn_screen_off;
++                case LAST_APP:
++                    return R.drawable.ic_keyboard_action_last_app;
++                case SPLIT_SCREEN:
++                    return R.drawable.ic_keyboard_action_split_screen;
++                case KILL_APP:
++                    return R.drawable.ic_keyboard_action_kill_app;
++                case PLAY_PAUSE_MUSIC:
++                    return R.drawable.ic_keyboard_action_play_pause;
++                case SCREENSHOT:
++                    return R.drawable.ic_keyboard_action_screenshot;
++                case PARTIAL_SCREENSHOT:
++                    return R.drawable.ic_keyboard_action_partial_screenshot;
++                case CYCLE_RINGER_MODE:
++                    return R.drawable.ic_keyboard_action_cycle_ringer;
++                case HOME:
++                    return R.drawable.ic_keyboard_action_home;
++                case VOLUME_UP:
++                    return R.drawable.ic_keyboard_action_volume_up;
++                case VOLUME_DOWN:
++                    return R.drawable.ic_keyboard_action_volume_down;
++                case BRIGHTNESS_UP:
++                    return R.drawable.ic_keyboard_action_brightness_up;
++                case BRIGHTNESS_DOWN:
++                    return R.drawable.ic_keyboard_action_brightness_down;
++                case OPEN_NOTIFICATIONS:
++                    return R.drawable.ic_keyboard_action_notifications;
++                case LAUNCH_APP:
++                    return R.drawable.ic_keyboard_shortcut_app;
++                default:
++                    return R.drawable.ic_keyboard_action_generic;
++            }
++        } catch (IllegalArgumentException e) {
++            return R.drawable.ic_keyboard_action_generic;
++        }
++    }
++
++    private void showShortcutActions(int letterIndex, BlackBerryKeys.Gesture gesture) {
++        new ShortcutSheet(letterIndex, gesture).show();
++    }
++
++    private final class ShortcutSheet {
++        private final int mLetterIndex;
++        private final BlackBerryKeys.Gesture mGesture;
++        private final String mLetter;
++        private final String mCurrentDescriptor;
++
++        private Dialog mDialog;
++        private FrameLayout mContentContainer;
++        private View mSearchWrap;
++        private EditText mSearchInput;
++        private ImageButton mSearchButton;
++        private TextView mChipApps;
++        private TextView mChipDialSms;
++        private TextView mChipDeviceControl;
++
++        private Filter mFilter = Filter.APPS;
++        private boolean mSearchOpen;
++        private float mSearchProgress;
++        private ValueAnimator mSearchAnimator;
++        private boolean mPendingSearchClear;
++        private boolean mSuppressSearchRender;
++        private List<AppEntry> mApps;
++        private List<ContactEntry> mContacts;
++        private boolean mContactsLoaded;
++        private boolean mContactsPermissionDenied;
++
++        ShortcutSheet(int letterIndex, BlackBerryKeys.Gesture gesture) {
++            mLetterIndex = letterIndex;
++            mGesture = gesture;
++            mLetter = String.valueOf((char) ('A' + letterIndex));
++            mCurrentDescriptor = getShortcut(letterIndex, gesture);
++        }
++
++        void show() {
++            final Context context = requireContext();
++            final View content = LayoutInflater.from(context).inflate(
++                    R.layout.dialog_keyboard_shortcut_sheet, null);
++
++            final boolean shortPress = mGesture == BlackBerryKeys.Gesture.SHORT_PRESS;
++            final String gestureLabel = getString(shortPress
++                    ? R.string.keyboard_shortcuts_short_press
++                    : R.string.keyboard_shortcuts_long_press);
++
++            final ImageView gestureIcon = content.findViewById(R.id.sheet_gesture_icon);
++            if (mCurrentDescriptor != null) {
++                final Drawable assignedIcon = getShortcutIcon(mCurrentDescriptor);
++                if (assignedIcon != null) {
++                    gestureIcon.setImageDrawable(assignedIcon);
++                } else {
++                    gestureIcon.setImageResource(shortPress
++                            ? R.drawable.ic_keyboard_gesture_short
++                            : R.drawable.ic_keyboard_gesture_long);
++                }
++            } else {
++                gestureIcon.setImageResource(shortPress
++                        ? R.drawable.ic_keyboard_gesture_short
++                        : R.drawable.ic_keyboard_gesture_long);
++            }
++
++            final TextView title = content.findViewById(R.id.sheet_title);
++            title.setText(getString(R.string.keyboard_shortcuts_gesture_title,
++                    gestureLabel, mLetter));
++
++            final TextView subtitle = content.findViewById(R.id.sheet_subtitle);
++            subtitle.setText(getString(R.string.keyboard_shortcuts_currently,
++                    mCurrentDescriptor == null
++                            ? getString(R.string.keyboard_shortcuts_unassigned)
++                            : getSummary(mLetterIndex, mGesture)));
++
++            final ImageButton deleteButton = content.findViewById(
++                    R.id.sheet_delete_button);
++            final View deleteSpacer = content.findViewById(R.id.sheet_delete_spacer);
++            if (mCurrentDescriptor != null) {
++                deleteButton.setVisibility(View.VISIBLE);
++                deleteSpacer.setVisibility(View.GONE);
++                deleteButton.setOnClickListener(v -> {
++                    mDialog.dismiss();
++                    setShortcut(mLetterIndex, mGesture, null);
++                });
++            } else {
++                deleteButton.setVisibility(View.GONE);
++                deleteSpacer.setVisibility(View.VISIBLE);
++            }
++
++            mSearchButton = content.findViewById(R.id.sheet_search_button);
++            mSearchWrap = content.findViewById(R.id.sheet_search_wrap);
++            mSearchInput = content.findViewById(R.id.sheet_search_input);
++            mContentContainer = content.findViewById(R.id.sheet_content);
++            mChipApps = content.findViewById(R.id.sheet_chip_apps);
++            mChipDialSms = content.findViewById(R.id.sheet_chip_dial_sms);
++            mChipDeviceControl = content.findViewById(R.id.sheet_chip_device_control);
++
++            mSearchButton.setOnClickListener(v -> toggleSearch());
++            mSearchInput.addTextChangedListener(new TextWatcher() {
++                @Override
++                public void beforeTextChanged(CharSequence s, int start, int count, int after) {
++                }
++
++                @Override
++                public void onTextChanged(CharSequence s, int start, int before, int count) {
++                }
++
++                @Override
++                public void afterTextChanged(Editable s) {
++                    if (mSuppressSearchRender) {
++                        return;
++                    }
++                    renderContent();
++                }
++            });
++
++            mChipApps.setOnClickListener(v -> selectFilter(Filter.APPS));
++            mChipDialSms.setOnClickListener(v -> selectFilter(Filter.DIAL_SMS));
++            mChipDeviceControl.setOnClickListener(v -> selectFilter(Filter.DEVICE_CONTROL));
++
++            mApps = loadAppEntries(context);
++            selectFilter(Filter.APPS);
++
++            mDialog = new Dialog(context);
++            mDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
++            mDialog.setContentView(content);
++            mDialog.show();
++            styleBottomDialog(mDialog);
++        }
++
++        private void toggleSearch() {
++            mSearchOpen = !mSearchOpen;
++            mSearchButton.setSelected(mSearchOpen);
++            final InputMethodManager imm = (InputMethodManager) requireContext()
++                    .getSystemService(Context.INPUT_METHOD_SERVICE);
++            if (mSearchOpen) {
++                mPendingSearchClear = false;
++                mSearchWrap.setVisibility(View.VISIBLE);
++                animateSearch(1f);
++                mSearchInput.post(() -> {
++                    if (!mSearchOpen) {
++                        return;
++                    }
++                    mSearchInput.requestFocus();
++                    if (imm != null) {
++                        imm.showSoftInput(mSearchInput, InputMethodManager.SHOW_IMPLICIT);
++                    }
++                });
++            } else {
++                mPendingSearchClear = true;
++                if (imm != null) {
++                    imm.hideSoftInputFromWindow(mSearchInput.getWindowToken(), 0);
++                }
++                mSearchInput.clearFocus();
++                animateSearch(0f);
++            }
++        }
++
++        private void finishSearchCollapse() {
++            mPendingSearchClear = false;
++            if (mSearchInput.length() > 0) {
++                mSuppressSearchRender = true;
++                mSearchInput.setText("");
++                mSuppressSearchRender = false;
++            }
++            renderContent();
++            mSearchWrap.setVisibility(View.GONE);
++        }
++
++        private void animateSearch(float target) {
++            if (mSearchAnimator != null) {
++                mSearchAnimator.cancel();
++                mSearchAnimator = null;
++            }
++            final float start = mSearchProgress;
++            if (start == target) {
++                applySearchProgress(target);
++                if (!mSearchOpen && target == 0f) {
++                    finishSearchCollapse();
++                }
++                return;
++            }
++            final ValueAnimator animator = ValueAnimator.ofFloat(start, target);
++            animator.setDuration(SEARCH_ANIMATION_DURATION_MS);
++            animator.setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f));
++            animator.addUpdateListener(animation ->
++                    applySearchProgress((float) animation.getAnimatedValue()));
++            animator.addListener(new AnimatorListenerAdapter() {
++                private boolean mCancelled;
++
++                @Override
++                public void onAnimationCancel(Animator animation) {
++                    mCancelled = true;
++                }
++
++                @Override
++                public void onAnimationEnd(Animator animation) {
++                    if (mCancelled) {
++                        return;
++                    }
++                    if (mSearchAnimator == animator) {
++                        mSearchAnimator = null;
++                    }
++                    applySearchProgress(target);
++                    if (!mSearchOpen && target == 0f) {
++                        if (mPendingSearchClear) {
++                            finishSearchCollapse();
++                        } else {
++                            mSearchWrap.setVisibility(View.GONE);
++                        }
++                    }
++                }
++            });
++            mSearchAnimator = animator;
++            animator.start();
++        }
++
++        private void applySearchProgress(float progress) {
++            mSearchProgress = progress;
++            final ViewGroup.LayoutParams params = mSearchWrap.getLayoutParams();
++            params.height = Math.round(progress * dp(SEARCH_WRAP_HEIGHT_DP));
++            mSearchWrap.setLayoutParams(params);
++            mSearchWrap.setAlpha(progress);
++        }
++
++        private void selectFilter(Filter filter) {
++            mFilter = filter;
++            mChipApps.setSelected(filter == Filter.APPS);
++            mChipDialSms.setSelected(filter == Filter.DIAL_SMS);
++            mChipDeviceControl.setSelected(filter == Filter.DEVICE_CONTROL);
++            renderContent();
++        }
++
++        private String currentQuery() {
++            return mSearchInput.getText().toString().trim().toLowerCase(Locale.getDefault());
++        }
++
++        private void renderContent() {
++            if (mContentContainer == null) {
++                return;
++            }
++            mContentContainer.removeAllViews();
++            switch (mFilter) {
++                case APPS:
++                    renderIconGrid(Filter.APPS);
++                    break;
++                case DEVICE_CONTROL:
++                    renderIconGrid(Filter.DEVICE_CONTROL);
++                    break;
++                case DIAL_SMS:
++                default:
++                    renderDialSms();
++                    break;
++            }
++        }
++
++        private void renderIconGrid(Filter filter) {
++            final Context context = requireContext();
++            final String query = currentQuery();
++            final char selectedLetter = Character.toUpperCase(mLetter.charAt(0));
++            final List<GridEntry> entries = new ArrayList<>();
++
++            if (filter == Filter.DEVICE_CONTROL) {
++                addActionEntries(entries, query);
++            } else {
++                addAppEntries(entries, query, selectedLetter);
++            }
++            pinAssignedEntry(entries);
++
++            if (entries.isEmpty()) {
++                mContentContainer.addView(createEmptyView(
++                        context.getString(R.string.keyboard_shortcuts_no_results)));
++                return;
++            }
++
++            final int rowHeight = dp(GRID_ITEM_HEIGHT_DP);
++            final int rowGap = dp(GRID_ROW_GAP_DP);
++            final int columnGap = dp(GRID_COLUMN_GAP_DP);
++            final int horizontalPadding = dp(GRID_PADDING_HORIZONTAL_DP);
++            final int paddingTop = dp(GRID_PADDING_TOP_DP);
++            final int paddingBottom = dp(GRID_PADDING_BOTTOM_DP);
++
++            final ScrollView scroll = new ScrollView(context);
++            scroll.setLayoutParams(new FrameLayout.LayoutParams(
++                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
++            scroll.setVerticalScrollBarEnabled(true);
++            scroll.setClipChildren(true);
++            scroll.setClipToPadding(true);
++
++            final LinearLayout list = new LinearLayout(context);
++            list.setOrientation(LinearLayout.VERTICAL);
++            list.setPadding(horizontalPadding, paddingTop, horizontalPadding, paddingBottom);
++            list.setClipToPadding(false);
++            scroll.addView(list, new ScrollView.LayoutParams(
++                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
++
++            final LayoutInflater inflater = LayoutInflater.from(context);
++            final int rowCount = (entries.size() + GRID_COLUMNS - 1) / GRID_COLUMNS;
++            for (int rowIndex = 0; rowIndex < rowCount; rowIndex++) {
++                final LinearLayout row = new LinearLayout(context);
++                row.setOrientation(LinearLayout.HORIZONTAL);
++                row.setClipChildren(true);
++                final LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
++                        ViewGroup.LayoutParams.MATCH_PARENT, rowHeight);
++                if (rowIndex > 0) {
++                    rowParams.topMargin = rowGap;
++                }
++                row.setLayoutParams(rowParams);
++                for (int column = 0; column < GRID_COLUMNS; column++) {
++                    final int position = rowIndex * GRID_COLUMNS + column;
++                    final LinearLayout.LayoutParams cellParams = new LinearLayout.LayoutParams(
++                            0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
++                    if (column > 0) {
++                        cellParams.setMarginStart(columnGap);
++                    }
++                    if (position < entries.size()) {
++                        final View item = inflater.inflate(
++                                R.layout.keyboard_shortcut_grid_item, row, false);
++                        bindGridItem(item, entries.get(position));
++                        item.setLayoutParams(cellParams);
++                        row.addView(item);
++                    } else {
++                        final View spacer = new View(context);
++                        spacer.setLayoutParams(cellParams);
++                        row.addView(spacer);
++                    }
++                }
++                list.addView(row);
++            }
++            attachMarqueeRestart(scroll);
++            mContentContainer.addView(scroll);
++        }
++
++        private void attachMarqueeRestart(ScrollView scroll) {
++            final Handler handler = new Handler(Looper.getMainLooper());
++            final Runnable restart = () -> restartMarquees(scroll);
++            scroll.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
++                handler.removeCallbacks(restart);
++                handler.postDelayed(restart, 120L);
++            });
++        }
++
++        private void restartMarquees(View view) {
++            if (view instanceof MarqueeLabelView) {
++                ((MarqueeLabelView) view).restartMarquee();
++                return;
++            }
++            if (view instanceof ViewGroup) {
++                final ViewGroup group = (ViewGroup) view;
++                for (int i = 0; i < group.getChildCount(); i++) {
++                    restartMarquees(group.getChildAt(i));
++                }
++            }
++        }
++
++        private void pinAssignedEntry(List<GridEntry> entries) {
++            for (int i = 0; i < entries.size(); i++) {
++                if (entries.get(i).assigned) {
++                    if (i > 0) {
++                        entries.add(0, entries.remove(i));
++                    }
++                    return;
++                }
++            }
++        }
++
++        private void addActionEntries(List<GridEntry> entries, String query) {
++            final Context context = requireContext();
++            addEntryIfMatches(entries, query,
++                    new GridEntry(getString(R.string.hardware_keys_action_voice_search),
++                            context.getDrawable(R.drawable.ic_keyboard_action_voice_search),
++                            BlackBerryKeys.shortcutDescriptor(
++                                    BlackBerryKeys.SHORTCUT_TYPE_ACTION,
++                                    DeviceKeysConstants.Action.VOICE_SEARCH.name()),
++                            SPECIAL_NONE,
++                            isActionAssigned(DeviceKeysConstants.Action.VOICE_SEARCH.name())));
++            addEntryIfMatches(entries, query,
++                    new GridEntry(getString(R.string.keyboard_shortcuts_action_speed_dial),
++                            context.getDrawable(R.drawable.ic_keyboard_action_speed_dial),
++                            null, SPECIAL_SPEED_DIAL, false));
++            addEntryIfMatches(entries, query,
++                    new GridEntry(getString(R.string.keyboard_shortcuts_action_send_message),
++                            context.getDrawable(R.drawable.ic_keyboard_action_send_message),
++                            null, SPECIAL_SEND_MESSAGE, false));
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_menu,
++                    DeviceKeysConstants.Action.MENU.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_app_switch,
++                    DeviceKeysConstants.Action.APP_SWITCH.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_search,
++                    DeviceKeysConstants.Action.SEARCH.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_in_app_search,
++                    DeviceKeysConstants.Action.IN_APP_SEARCH.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_launch_camera,
++                    DeviceKeysConstants.Action.LAUNCH_CAMERA.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_sleep,
++                    DeviceKeysConstants.Action.SLEEP.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_play_pause,
++                    DeviceKeysConstants.Action.PLAY_PAUSE_MUSIC.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_flashlight,
++                    BlackBerryKeys.SHORTCUT_ACTION_FLASHLIGHT);
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_new_calendar_event,
++                    BlackBerryKeys.SHORTCUT_ACTION_NEW_CALENDAR_EVENT);
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_home_screen,
++                    DeviceKeysConstants.Action.HOME.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_last_app,
++                    DeviceKeysConstants.Action.LAST_APP.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_split_screen,
++                    DeviceKeysConstants.Action.SPLIT_SCREEN.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_kill_app,
++                    DeviceKeysConstants.Action.KILL_APP.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_screenshot,
++                    DeviceKeysConstants.Action.SCREENSHOT.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_partial_screenshot,
++                    DeviceKeysConstants.Action.PARTIAL_SCREENSHOT.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_cycle_ringer_mode,
++                    DeviceKeysConstants.Action.CYCLE_RINGER_MODE.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_volume_up,
++                    DeviceKeysConstants.Action.VOLUME_UP.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_volume_down,
++                    DeviceKeysConstants.Action.VOLUME_DOWN.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_brightness_up,
++                    DeviceKeysConstants.Action.BRIGHTNESS_UP.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_brightness_down,
++                    DeviceKeysConstants.Action.BRIGHTNESS_DOWN.name());
++            addActionEntry(entries, query, context,
++                    R.string.hardware_keys_action_open_notifications,
++                    DeviceKeysConstants.Action.OPEN_NOTIFICATIONS.name());
++        }
++
++        private boolean isActionAssigned(String action) {
++            return BlackBerryKeys.shortcutDescriptor(BlackBerryKeys.SHORTCUT_TYPE_ACTION, action)
++                    .equals(mCurrentDescriptor);
++        }
++
++        private void addActionEntry(List<GridEntry> entries, String query, Context context,
++                int labelRes, String action) {
++            final String descriptor = BlackBerryKeys.shortcutDescriptor(
++                    BlackBerryKeys.SHORTCUT_TYPE_ACTION, action);
++            addEntryIfMatches(entries, query,
++                    new GridEntry(getString(labelRes),
++                            context.getDrawable(getActionIconRes(action)),
++                            descriptor, SPECIAL_NONE,
++                            descriptor.equals(mCurrentDescriptor)));
++        }
++
++        private void addEntryIfMatches(List<GridEntry> entries, String query, GridEntry entry) {
++            if (query.isEmpty()
++                    || entry.label.toString().toLowerCase(Locale.getDefault()).contains(query)) {
++                entries.add(entry);
++            }
++        }
++
++        private void addAppEntries(List<GridEntry> entries, String query,
++                char selectedLetter) {
++            if (mApps == null) {
++                return;
++            }
++            final List<AppEntry> prioritized = new ArrayList<>();
++            final List<AppEntry> rest = new ArrayList<>();
++            for (AppEntry app : mApps) {
++                final String label = app.label.toString();
++                if (!query.isEmpty()
++                        && !label.toLowerCase(Locale.getDefault()).contains(query)) {
++                    continue;
++                }
++                if (!label.isEmpty()
++                        && Character.toUpperCase(label.charAt(0)) == selectedLetter) {
++                    prioritized.add(app);
++                } else {
++                    rest.add(app);
++                }
++            }
++            final List<AppEntry> ordered = new ArrayList<>(prioritized.size() + rest.size());
++            ordered.addAll(prioritized);
++            ordered.addAll(rest);
++            for (AppEntry app : ordered) {
++                final String descriptor = BlackBerryKeys.shortcutDescriptor(
++                        BlackBerryKeys.SHORTCUT_TYPE_APP, app.value);
++                final Drawable icon = app.icon != null
++                        ? app.icon
++                        : getAppShortcutIcon(app.value);
++                entries.add(new GridEntry(app.label, icon, descriptor, SPECIAL_NONE,
++                        descriptor.equals(mCurrentDescriptor)));
++            }
++        }
++
++        private void bindGridItem(View item, GridEntry entry) {
++            final View iconWrap = item.findViewById(R.id.grid_icon_wrap);
++            iconWrap.setBackgroundResource(entry.assigned
++                    ? R.drawable.bg_keyboard_grid_icon_assigned
++                    : R.drawable.bg_keyboard_grid_icon);
++            final ImageView icon = item.findViewById(R.id.grid_icon);
++            icon.setImageDrawable(entry.icon);
++            final ImageView check = item.findViewById(R.id.grid_check);
++            check.setVisibility(entry.assigned ? View.VISIBLE : View.GONE);
++            final MarqueeLabelView label = item.findViewById(R.id.grid_label);
++            label.setText(entry.label);
++            item.setContentDescription(entry.label);
++            item.setOnClickListener(v -> onGridEntryClick(entry));
++        }
++
++        private void onGridEntryClick(GridEntry entry) {
++            if (entry.descriptor != null) {
++                mDialog.dismiss();
++                setShortcut(mLetterIndex, mGesture, entry.descriptor);
++                return;
++            }
++            switch (entry.specialAction) {
++                case SPECIAL_SPEED_DIAL:
++                    mDialog.dismiss();
++                    pickContact(mLetterIndex, mGesture, REQUEST_PICK_DIAL);
++                    break;
++                case SPECIAL_SEND_MESSAGE:
++                    mDialog.dismiss();
++                    showMessageChooser(mLetterIndex, mGesture);
++                    break;
++                default:
++                    break;
++            }
++        }
++
++        private void ensureContactsLoaded() {
++            if (mContactsLoaded) {
++                return;
++            }
++            mContactsLoaded = true;
++            final Context context = requireContext();
++            final List<ContactEntry> contacts = new ArrayList<>();
++            boolean denied = false;
++            if (context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS)
++                    != PackageManager.PERMISSION_GRANTED) {
++                denied = true;
++            } else {
++                Cursor cursor = null;
++                try {
++                    cursor = context.getContentResolver().query(
++                            Phone.CONTENT_URI,
++                            new String[] { Phone.DISPLAY_NAME, Phone.NUMBER },
++                            null, null, Phone.DISPLAY_NAME + " ASC");
++                    if (cursor != null) {
++                        final Set<String> seenNumbers = new HashSet<>();
++                        while (cursor.moveToNext() && contacts.size() < MAX_CONTACTS) {
++                            final String number = cursor.getString(1);
++                            if (TextUtils.isEmpty(number) || !seenNumbers.add(number)) {
++                                continue;
++                            }
++                            String name = cursor.getString(0);
++                            if (TextUtils.isEmpty(name)) {
++                                name = number;
++                            }
++                            contacts.add(new ContactEntry(name, number.trim()));
++                        }
++                    }
++                } catch (SecurityException e) {
++                    denied = true;
++                    Log.w(TAG, "Contacts permission denied", e);
++                } catch (RuntimeException e) {
++                    Log.w(TAG, "Unable to load contacts", e);
++                } finally {
++                    if (cursor != null) {
++                        cursor.close();
++                    }
++                }
++            }
++            contacts.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
++            mContacts = contacts;
++            mContactsPermissionDenied = denied;
++        }
++
++        private void renderDialSms() {
++            final Context context = requireContext();
++            ensureContactsLoaded();
++            final String query = currentQuery();
++
++            final LinearLayout root = new LinearLayout(context);
++            root.setOrientation(LinearLayout.VERTICAL);
++            root.setClipChildren(true);
++            root.setClipToPadding(true);
++            root.setLayoutParams(new FrameLayout.LayoutParams(
++                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
++
++            final int horizontalPadding = dp(DIAL_PADDING_HORIZONTAL_DP);
++            final int tileGap = dp(TILE_GAP_DP);
++            final int tileHeight = dp(TILE_HEIGHT_DP);
++
++            final String smsLabel = getString(R.string.keyboard_shortcuts_quick_send_sms);
++            final String emailLabel = getString(R.string.keyboard_shortcuts_quick_send_email);
++            final boolean showSms = query.isEmpty()
++                    || smsLabel.toLowerCase(Locale.getDefault()).contains(query);
++            final boolean showEmail = query.isEmpty()
++                    || emailLabel.toLowerCase(Locale.getDefault()).contains(query);
++            if (showSms || showEmail) {
++                final LinearLayout quickRow = new LinearLayout(context);
++                quickRow.setOrientation(LinearLayout.HORIZONTAL);
++                quickRow.setPadding(horizontalPadding, 0, horizontalPadding, 0);
++                quickRow.setLayoutParams(new LinearLayout.LayoutParams(
++                        ViewGroup.LayoutParams.MATCH_PARENT, tileHeight));
++                int index = 0;
++                if (showSms) {
++                    final View smsTile = inflateTile(quickRow, R.drawable.ic_keyboard_quick_sms,
++                            smsLabel, false, null);
++                    final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
++                            0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
++                    if (index++ > 0) {
++                        lp.setMarginStart(tileGap);
++                    }
++                    smsTile.setLayoutParams(lp);
++                    smsTile.setOnClickListener(v -> {
++                        mDialog.dismiss();
++                        pickContact(mLetterIndex, mGesture, REQUEST_PICK_SMS);
++                    });
++                    quickRow.addView(smsTile);
++                }
++                if (showEmail) {
++                    final View emailTile = inflateTile(quickRow,
++                            R.drawable.ic_keyboard_quick_email, emailLabel, false, null);
++                    final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
++                            0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
++                    if (index > 0) {
++                        lp.setMarginStart(tileGap);
++                    }
++                    emailTile.setLayoutParams(lp);
++                    emailTile.setOnClickListener(v -> {
++                        mDialog.dismiss();
++                        pickEmail(mLetterIndex, mGesture);
++                    });
++                    quickRow.addView(emailTile);
++                }
++                root.addView(quickRow);
++            }
++
++            final View divider = new View(context);
++            divider.setBackgroundColor(context.getColor(R.color.keyboard_divider));
++            final LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
++                    ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
++            dividerParams.setMargins(horizontalPadding, 0, horizontalPadding, 0);
++            divider.setLayoutParams(dividerParams);
++            root.addView(divider);
++
++            final TextView header = new TextView(context);
++            header.setText(R.string.keyboard_shortcuts_contacts_header);
++            header.setTextColor(context.getColor(R.color.keyboard_meta));
++            header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
++            header.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
++            header.setIncludeFontPadding(false);
++            header.setLineHeight(sp(20));
++            final LinearLayout.LayoutParams headerParams = new LinearLayout.LayoutParams(
++                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++            headerParams.setMargins(horizontalPadding, 0, horizontalPadding, dp(4));
++            header.setLayoutParams(headerParams);
++            header.setPadding(0, dp(10), 0, 0);
++            root.addView(header);
++
++            final int contactPaddingTop = dp(CONTACT_PADDING_TOP_DP);
++            final int contactPaddingBottom = dp(CONTACT_PADDING_BOTTOM_DP);
++            final FrameLayout contactsArea = new FrameLayout(context);
++            contactsArea.setClipChildren(true);
++            contactsArea.setClipToPadding(true);
++            contactsArea.setLayoutParams(new LinearLayout.LayoutParams(
++                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
++
++            final List<ContactEntry> visibleContacts = new ArrayList<>();
++            if (mContacts != null) {
++                for (ContactEntry contact : mContacts) {
++                    if (query.isEmpty()
++                            || contact.name.toLowerCase(Locale.getDefault()).contains(query)
++                            || contact.number.toLowerCase(Locale.getDefault()).contains(query)) {
++                        visibleContacts.add(contact);
++                    }
++                }
++            }
++
++            if (visibleContacts.isEmpty()) {
++                final String message;
++                if (mContactsPermissionDenied) {
++                    message = getString(R.string.keyboard_shortcuts_contacts_permission);
++                } else if (!query.isEmpty()) {
++                    message = getString(R.string.keyboard_shortcuts_no_results);
++                } else {
++                    message = getString(R.string.keyboard_shortcuts_no_contacts);
++                }
++                contactsArea.addView(createEmptyView(message));
++                root.addView(contactsArea);
++            } else {
++                final ScrollView scroll = new ScrollView(context);
++                scroll.setLayoutParams(new FrameLayout.LayoutParams(
++                        ViewGroup.LayoutParams.MATCH_PARENT,
++                        ViewGroup.LayoutParams.MATCH_PARENT));
++                scroll.setVerticalScrollBarEnabled(true);
++                scroll.setClipChildren(true);
++                scroll.setClipToPadding(true);
++                final LinearLayout list = new LinearLayout(context);
++                list.setOrientation(LinearLayout.VERTICAL);
++                list.setPadding(horizontalPadding, contactPaddingTop,
++                        horizontalPadding, contactPaddingBottom);
++                list.setClipToPadding(false);
++                scroll.addView(list, new ScrollView.LayoutParams(
++                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
++
++                final LayoutInflater inflater = LayoutInflater.from(context);
++                final int rowCount = (visibleContacts.size() + DIAL_COLUMNS - 1) / DIAL_COLUMNS;
++                for (int rowIndex = 0; rowIndex < rowCount; rowIndex++) {
++                    final LinearLayout row = new LinearLayout(context);
++                    row.setOrientation(LinearLayout.HORIZONTAL);
++                    final LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
++                            ViewGroup.LayoutParams.MATCH_PARENT, tileHeight);
++                    if (rowIndex > 0) {
++                        rowParams.topMargin = tileGap;
++                    }
++                    row.setLayoutParams(rowParams);
++                    for (int column = 0; column < DIAL_COLUMNS; column++) {
++                        final int position = rowIndex * DIAL_COLUMNS + column;
++                        final LinearLayout.LayoutParams cellParams = new LinearLayout.LayoutParams(
++                                0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
++                        if (column > 0) {
++                            cellParams.setMarginStart(tileGap);
++                        }
++                        if (position < visibleContacts.size()) {
++                            final ContactEntry contact = visibleContacts.get(position);
++                            final View tile = inflater.inflate(
++                                    R.layout.keyboard_shortcut_tile, row, false);
++                            bindContactTile(tile, contact);
++                            tile.setLayoutParams(cellParams);
++                            tile.setOnClickListener(v -> {
++                                mDialog.dismiss();
++                                setShortcut(mLetterIndex, mGesture,
++                                        BlackBerryKeys.shortcutDescriptor(
++                                                BlackBerryKeys.SHORTCUT_TYPE_DIAL,
++                                                contact.number));
++                            });
++                            row.addView(tile);
++                        } else {
++                            final View spacer = new View(context);
++                            spacer.setLayoutParams(cellParams);
++                            row.addView(spacer);
++                        }
++                    }
++                    list.addView(row);
++                }
++                attachMarqueeRestart(scroll);
++                contactsArea.addView(scroll);
++                root.addView(contactsArea);
++            }
++
++            mContentContainer.addView(root);
++        }
++
++        private View inflateTile(ViewGroup parent, int iconRes, CharSequence label,
++                boolean showTrailing, @Nullable Drawable iconDrawable) {
++            final Context context = requireContext();
++            final View tile = LayoutInflater.from(context).inflate(
++                    R.layout.keyboard_shortcut_tile, parent, false);
++            final ImageView icon = tile.findViewById(R.id.tile_icon);
++            if (iconDrawable != null) {
++                icon.setImageDrawable(iconDrawable);
++            } else {
++                icon.setImageResource(iconRes);
++            }
++            final TextView labelView = tile.findViewById(R.id.tile_label);
++            labelView.setText(label);
++            final ImageView trailing = tile.findViewById(R.id.tile_trailing);
++            trailing.setVisibility(showTrailing ? View.VISIBLE : View.GONE);
++            return tile;
++        }
++
++        private void bindContactTile(View tile, ContactEntry contact) {
++            final Context context = requireContext();
++            final ImageView icon = tile.findViewById(R.id.tile_icon);
++            final int paletteIndex = Math.floorMod(
++                    contact.name.hashCode(), AVATAR_COLORS.length);
++            final int[] colors = AVATAR_COLORS[paletteIndex];
++            final GradientDrawable background = new GradientDrawable();
++            background.setShape(GradientDrawable.OVAL);
++            background.setColor(colors[0]);
++            icon.setBackground(background);
++            Drawable person = context.getDrawable(R.drawable.ic_keyboard_person);
++            if (person != null) {
++                person = person.mutate();
++                person.setTint(colors[1]);
++            }
++            icon.setImageDrawable(person);
++            final int padding = dp(7);
++            icon.setPadding(padding, padding, padding, padding);
++
++            final TextView label = tile.findViewById(R.id.tile_label);
++            label.setText(contact.name);
++            final ImageView trailing = tile.findViewById(R.id.tile_trailing);
++            trailing.setVisibility(View.VISIBLE);
++        }
++
++        private View createEmptyView(String message) {
++            final Context context = requireContext();
++            final TextView empty = new TextView(context);
++            empty.setText(message);
++            empty.setGravity(Gravity.CENTER);
++            empty.setTextColor(context.getColor(R.color.keyboard_meta));
++            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
++            empty.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
++            empty.setIncludeFontPadding(false);
++            empty.setLayoutParams(new FrameLayout.LayoutParams(
++                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
++            return empty;
++        }
++    }
++
++    private void showMessageChooser(int letterIndex, BlackBerryKeys.Gesture gesture) {
++        final CharSequence[] items = new CharSequence[] {
++                getString(R.string.keyboard_shortcuts_message_text),
++                getString(R.string.keyboard_shortcuts_message_email)
++        };
++        new AlertDialog.Builder(requireContext())
++                .setTitle(R.string.keyboard_shortcuts_action_send_message)
++                .setItems(items, (dialog, which) -> {
++                    if (which == 0) {
++                        pickContact(letterIndex, gesture, REQUEST_PICK_SMS);
++                    } else if (which == 1) {
++                        pickEmail(letterIndex, gesture);
++                    }
++                })
++                .setNegativeButton(android.R.string.cancel, null)
++                .show();
++    }
++
++    private void styleBottomDialog(Dialog dialog) {
++        final Window window = dialog.getWindow();
++        if (window == null) {
++            return;
++        }
++        window.setBackgroundDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));
++        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
++                Math.round(SHEET_HEIGHT_DP * getResources().getDisplayMetrics().density));
++        window.setGravity(Gravity.BOTTOM);
++        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
++        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
++        final WindowManager.LayoutParams params = window.getAttributes();
++        params.dimAmount = 0.55f;
++        window.setAttributes(params);
++    }
++
++    private void pickContact(int letterIndex, BlackBerryKeys.Gesture gesture, int requestCode) {
++        mPendingLetterIndex = letterIndex;
++        mPendingGesture = gesture;
++        final Intent intent = new Intent(Intent.ACTION_PICK, Phone.CONTENT_URI);
++        if (!startPicker(intent, requestCode)) {
++            mPendingLetterIndex = -1;
++        }
++    }
++
++    private void pickEmail(int letterIndex, BlackBerryKeys.Gesture gesture) {
++        mPendingLetterIndex = letterIndex;
++        mPendingGesture = gesture;
++        final Intent intent = new Intent(Intent.ACTION_PICK, Email.CONTENT_URI);
++        if (!startPicker(intent, REQUEST_PICK_MAIL)) {
++            mPendingLetterIndex = -1;
++        }
++    }
++
++    private boolean startPicker(Intent intent, int requestCode) {
++        try {
++            startActivityForResult(intent, requestCode);
++            return true;
++        } catch (ActivityNotFoundException e) {
++            Toast.makeText(requireContext(), R.string.keyboard_shortcuts_no_picker,
++                    Toast.LENGTH_SHORT).show();
++            return false;
++        }
++    }
++
++    @Override
++    public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
++        super.onActivityResult(requestCode, resultCode, data);
++        if (requestCode != REQUEST_PICK_DIAL && requestCode != REQUEST_PICK_SMS
++                && requestCode != REQUEST_PICK_MAIL) {
++            return;
++        }
++        final int letterIndex = mPendingLetterIndex;
++        final BlackBerryKeys.Gesture gesture = mPendingGesture;
++        mPendingLetterIndex = -1;
++        if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null
++                || letterIndex < 0) {
++            return;
++        }
++        final Uri uri = data.getData();
++        final String type;
++        final String column;
++        switch (requestCode) {
++            case REQUEST_PICK_DIAL:
++                type = BlackBerryKeys.SHORTCUT_TYPE_DIAL;
++                column = Phone.NUMBER;
++                break;
++            case REQUEST_PICK_SMS:
++                type = BlackBerryKeys.SHORTCUT_TYPE_SMS;
++                column = Phone.NUMBER;
++                break;
++            case REQUEST_PICK_MAIL:
++                type = BlackBerryKeys.SHORTCUT_TYPE_MAIL;
++                column = Email.ADDRESS;
++                break;
++            default:
++                return;
++        }
++        String value = null;
++        final Cursor cursor = requireContext().getContentResolver().query(
++                uri, new String[] { column }, null, null, null);
++        if (cursor != null) {
++            try {
++                if (cursor.moveToFirst()) {
++                    value = cursor.getString(0);
++                }
++            } finally {
++                cursor.close();
++            }
++        }
++        if (!TextUtils.isEmpty(value)) {
++            setShortcut(letterIndex, gesture,
++                    BlackBerryKeys.shortcutDescriptor(type, value.trim()));
++        } else {
++            Log.w(TAG, "No value returned from picker for " + type);
++        }
++    }
++
++    private static List<AppEntry> loadAppEntries(Context context) {
++        final PackageManager pm = context.getPackageManager();
++        final Intent launcher = new Intent(Intent.ACTION_MAIN)
++                .addCategory(Intent.CATEGORY_LAUNCHER);
++        final List<ResolveInfo> resolved = pm.queryIntentActivities(launcher, 0);
++        resolved.sort((a, b) -> a.loadLabel(pm).toString()
++                .compareToIgnoreCase(b.loadLabel(pm).toString()));
++        final List<AppEntry> apps = new ArrayList<>(resolved.size());
++        for (ResolveInfo info : resolved) {
++            final ActivityInfo ai = info.activityInfo;
++            final int appFlags = ai.applicationInfo != null ? ai.applicationInfo.flags : 0;
++            final boolean isSystem = (appFlags & (ApplicationInfo.FLAG_SYSTEM
++                    | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
++            apps.add(new AppEntry(ai.loadLabel(pm),
++                    new ComponentName(ai.packageName, ai.name).flattenToString(),
++                    ai.loadIcon(pm), isSystem));
++        }
++        return apps;
++    }
++
++    private static final class AppEntry {
++        final CharSequence label;
++        final String value;
++        final Drawable icon;
++        final boolean isSystem;
++
++        AppEntry(CharSequence label, String value, Drawable icon, boolean isSystem) {
++            this.label = label;
++            this.value = value;
++            this.icon = icon;
++            this.isSystem = isSystem;
++        }
++    }
++}
+diff --git a/src/org/lineageos/lineageparts/input/MarqueeLabelView.java b/src/org/lineageos/lineageparts/input/MarqueeLabelView.java
+new file mode 100644
+index 0000000..c6e7090
+--- /dev/null
++++ b/src/org/lineageos/lineageparts/input/MarqueeLabelView.java
+@@ -0,0 +1,198 @@
++/*
++ * SPDX-FileCopyrightText: 2026 The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.lineageparts.input;
++
++import android.animation.ValueAnimator;
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.LinearGradient;
++import android.graphics.Paint;
++import android.graphics.Shader;
++import android.graphics.Typeface;
++import android.util.AttributeSet;
++import android.util.TypedValue;
++import android.view.View;
++import android.view.animation.PathInterpolator;
++
++import androidx.annotation.Nullable;
++
++import org.lineageos.lineageparts.R;
++
++public class MarqueeLabelView extends View {
++    private static final long HOLD_DELAY_MS = 450L;
++    private static final long SCROLL_DURATION_MS = 2600L;
++
++    private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final float mFadeWidth;
++    private final float mEndPadding;
++    private final Runnable mStartRunnable = this::startMarquee;
++
++    private CharSequence mText = "";
++    private float mTextWidth;
++    private float mOffset;
++    private float mShift;
++    private boolean mOverflow;
++    private boolean mPendingStart;
++    private boolean mAnimationStarted;
++    private ValueAnimator mAnimator;
++
++    public MarqueeLabelView(Context context, @Nullable AttributeSet attrs) {
++        this(context, attrs, 0);
++    }
++
++    public MarqueeLabelView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
++        super(context, attrs, defStyleAttr);
++        setWillNotDraw(false);
++        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
++        mPaint.setColor(context.getColor(R.color.keyboard_key_text));
++        mPaint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f,
++                context.getResources().getDisplayMetrics()));
++        mPaint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
++        mPaint.setTextAlign(Paint.Align.LEFT);
++        mFadeWidth = dp(10);
++        mEndPadding = dp(12);
++    }
++
++    public void setText(@Nullable CharSequence text) {
++        mText = text == null ? "" : text.toString();
++        mTextWidth = mPaint.measureText(mText, 0, mText.length());
++        if (getWidth() > 0) {
++            configureForWidth(getWidth());
++        } else {
++            resetMarquee();
++        }
++        requestLayout();
++        invalidate();
++    }
++
++    private float dp(float value) {
++        return value * getResources().getDisplayMetrics().density;
++    }
++
++    @Override
++    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++        final int mode = MeasureSpec.getMode(widthMeasureSpec);
++        final int width;
++        if (mode == MeasureSpec.UNSPECIFIED) {
++            width = (int) Math.ceil(mTextWidth) + (int) dp(2);
++        } else {
++            width = MeasureSpec.getSize(widthMeasureSpec);
++        }
++        final int height = resolveSize(Math.round(dp(20)), heightMeasureSpec);
++        setMeasuredDimension(width, height);
++    }
++
++    @Override
++    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
++        super.onSizeChanged(w, h, oldw, oldh);
++        configureForWidth(w);
++    }
++
++    private void configureForWidth(int width) {
++        resetMarquee();
++        mOverflow = width > 0 && mTextWidth > width + 0.5f;
++        if (mOverflow) {
++            mShift = mTextWidth - width + mEndPadding;
++            updateFadeShader(width);
++            scheduleMarquee();
++        } else {
++            mShift = 0f;
++            mPaint.setShader(null);
++        }
++    }
++
++    private void updateFadeShader(int width) {
++        final int color = getContext().getColor(R.color.keyboard_key_text);
++        final float fade = Math.min(mFadeWidth, width / 2f);
++        final float fadeStart = Math.max(0f, (width - fade) / width);
++        mPaint.setShader(new LinearGradient(0f, 0f, width, 0f,
++                new int[] { color, color, Color.argb(0, Color.red(color),
++                        Color.green(color), Color.blue(color)) },
++                new float[] { 0f, fadeStart, 1f }, Shader.TileMode.CLAMP));
++    }
++
++    private void resetMarquee() {
++        removeCallbacks(mStartRunnable);
++        mPendingStart = false;
++        mAnimationStarted = false;
++        mOffset = 0f;
++        if (mAnimator != null) {
++            mAnimator.cancel();
++            mAnimator = null;
++        }
++    }
++
++    public void restartMarquee() {
++        if (getWidth() <= 0) {
++            return;
++        }
++        configureForWidth(getWidth());
++        invalidate();
++    }
++
++    private void scheduleMarquee() {
++        removeCallbacks(mStartRunnable);
++        mPendingStart = true;
++        if (isAttachedToWindow()) {
++            postDelayed(mStartRunnable, HOLD_DELAY_MS);
++        }
++    }
++
++    private void startMarquee() {
++        if (!isAttachedToWindow() || !mOverflow || mAnimationStarted) {
++            return;
++        }
++        mPendingStart = false;
++        mAnimationStarted = true;
++        mAnimator = ValueAnimator.ofFloat(0f, mShift);
++        mAnimator.setDuration(SCROLL_DURATION_MS);
++        mAnimator.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
++        mAnimator.addUpdateListener(animation -> {
++            mOffset = (float) animation.getAnimatedValue();
++            invalidate();
++        });
++        mAnimator.start();
++    }
++
++    @Override
++    protected void onAttachedToWindow() {
++        super.onAttachedToWindow();
++        if (mPendingStart && !mAnimationStarted) {
++            postDelayed(mStartRunnable, HOLD_DELAY_MS);
++        }
++    }
++
++    @Override
++    protected void onDetachedFromWindow() {
++        removeCallbacks(mStartRunnable);
++        if (mAnimator != null) {
++            mAnimator.cancel();
++            mAnimator = null;
++        }
++        mAnimationStarted = false;
++        super.onDetachedFromWindow();
++    }
++
++    @Override
++    protected void onDraw(Canvas canvas) {
++        super.onDraw(canvas);
++        if (mText.length() == 0 || getWidth() <= 0) {
++            return;
++        }
++        final float baseline = getHeight() / 2f
++                - (mPaint.ascent() + mPaint.descent()) / 2f;
++        canvas.save();
++        canvas.clipRect(0f, 0f, getWidth(), getHeight());
++        if (mOverflow) {
++            canvas.drawText(mText, 0, mText.length(), -mOffset, baseline, mPaint);
++        } else {
++            final float x = (getWidth() - mTextWidth) / 2f;
++            canvas.drawText(mText, 0, mText.length(), x, baseline, mPaint);
++        }
++        canvas.restore();
++    }
++}

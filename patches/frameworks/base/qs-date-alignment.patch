@@ -1,0 +1,74 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt b/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
+index 15bb93fade32..3196b2275bc5 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
++++ b/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
+@@ -25,10 +25,13 @@ import android.content.Context
+ import android.content.Intent
+ import android.content.res.Configuration
+ import android.graphics.Insets
++import android.graphics.Rect
+ import android.os.Bundle
+ import android.os.Trace
+ import android.os.Trace.TRACE_TAG_APP
+ import android.provider.AlarmClock
++import android.text.Editable
++import android.text.TextWatcher
+ import android.view.DisplayCutout
+ import android.view.View
+ import android.view.ViewGroup
+@@ -345,8 +348,25 @@ constructor(
+             nextAlarmIntent = nextAlarm?.showIntent
+         }
+ 
++    /**
++     * Keeps the date aligned with the visual start of the clock. The clock is scaled up in the
++     * expanded QS header, so the left side bearing of its first digit is scaled up as well. The
++     * date is constrained to the parent start and would otherwise sit to the left of the clock.
++     */
++    private val clockTextWatcher =
++        object : TextWatcher {
++            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
++
++            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
++                updateDateAlignment()
++            }
++
++            override fun afterTextChanged(s: Editable?) {}
++        }
++
+     override fun onInit() {
+         variableDateViewControllerFactory.create(date as VariableDateView).init()
++        clock.addTextChangedListener(clockTextWatcher)
+ 
+         val fgColor = getFgColor()
+         val bgColor = getBgColor()
+@@ -622,10 +642,29 @@ constructor(
+         if (!largeScreenActive && visible) {
+             logInstantEvent("updatePosition: $qsExpandedFraction")
+             header.progress = qsExpandedFraction
++            updateDateAlignment()
+             updateBatteryMode()
+         }
+     }
+ 
++    private fun updateDateAlignment() {
++        if (largeScreenActive || qsExpandedFraction <= 0f) {
++            date.translationX = 0f
++            return
++        }
++        val clockText = clock.text
++        if (clockText.isNullOrEmpty()) {
++            date.translationX = 0f
++            return
++        }
++        val bounds = Rect()
++        clock.paint.getTextBounds(clockText.toString(), 0, 1, bounds)
++        val scale = resources.getFloat(R.dimen.qqs_expand_clock_scale)
++        val offset =
++            if (date.layoutDirection == View.LAYOUT_DIRECTION_RTL) -bounds.right else bounds.left
++        date.translationX = offset * scale * qsExpandedFraction
++    }
++
+     private fun logInstantEvent(message: String) {
+         Trace.instantForTrack(TRACE_TAG_APP, "LargeScreenHeaderController", message)
+     }

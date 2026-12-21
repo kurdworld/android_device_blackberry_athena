@@ -1,0 +1,488 @@
+diff --git a/res/drawable/ic_notifications.xml b/res/drawable/ic_notifications.xml
+--- a/res/drawable/ic_notifications.xml
++++ b/res/drawable/ic_notifications.xml
+@@ -22,5 +22,5 @@
+     <path
+         android:pathData="M18,17V11C18,7.93 16.37,5.36 13.5,4.68V4C13.5,3.17 12.83,2.5 12,2.5C11.17,2.5 10.5,3.17 10.5,4V4.68C7.64,5.36 6,7.92 6,11V17H4V19H14H14.38H20V17H18ZM16,17H8V11C8,8.52 9.51,6.5 12,6.5C14.49,6.5 16,8.52 16,11V17ZM14,20C14,21.1 13.1,22 12,22C10.9,22 10,21.1 10,20H14Z"
+         android:fillType="evenOdd"
+-        android:fillColor="?android:attr/colorPrimary"/>
++        android:fillColor="#FF000000"/>
+ </vector>
+diff --git a/res/drawable/ic_ring_volume.xml b/res/drawable/ic_ring_volume.xml
+--- a/res/drawable/ic_ring_volume.xml
++++ b/res/drawable/ic_ring_volume.xml
+@@ -21,6 +21,6 @@
+     android:tint="?android:attr/colorControlNormal">
+   <path
+       android:pathData="M11,7V2H13V7ZM17.6,9.85 L16.2,8.4 19.75,4.85 21.15,6.3ZM6.4,9.85 L2.85,6.3 4.25,4.85 7.8,8.4ZM12,12Q14.95,12 17.812,13.188Q20.675,14.375 22.9,16.75Q23.2,17.05 23.2,17.45Q23.2,17.85 22.9,18.15L20.6,20.4Q20.325,20.675 19.963,20.7Q19.6,20.725 19.3,20.5L16.4,18.3Q16.2,18.15 16.1,17.95Q16,17.75 16,17.5V14.65Q15.05,14.35 14.05,14.175Q13.05,14 12,14Q10.95,14 9.95,14.175Q8.95,14.35 8,14.65V17.5Q8,17.75 7.9,17.95Q7.8,18.15 7.6,18.3L4.7,20.5Q4.4,20.725 4.038,20.7Q3.675,20.675 3.4,20.4L1.1,18.15Q0.8,17.85 0.8,17.45Q0.8,17.05 1.1,16.75Q3.3,14.375 6.175,13.188Q9.05,12 12,12ZM6,15.35Q5.275,15.725 4.6,16.212Q3.925,16.7 3.2,17.3L4.2,18.3L6,16.9ZM18,15.4V16.9L19.8,18.3L20.8,17.35Q20.075,16.7 19.4,16.225Q18.725,15.75 18,15.4ZM6,15.35Q6,15.35 6,15.35Q6,15.35 6,15.35ZM18,15.4Q18,15.4 18,15.4Q18,15.4 18,15.4Z"
+-      android:fillColor="?android:attr/colorPrimary"/>
++      android:fillColor="#FF000000"/>
+ 
+ </vector>
+\ No newline at end of file
+diff --git a/res/drawable/ic_ring_volume_off.xml b/res/drawable/ic_ring_volume_off.xml
+--- a/res/drawable/ic_ring_volume_off.xml
++++ b/res/drawable/ic_ring_volume_off.xml
+@@ -21,14 +21,14 @@
+     android:tint="?android:attr/colorControlNormal">
+ <path
+       android:pathData="M0.8,4.2l8.1,8.1c-2.2,0.5 -5.2,1.6 -7.8,4.4c-0.4,0.4 -0.4,1 0,1.4l2.3,2.3c0.3,0.3 0.9,0.4 1.3,0.1l2.9,-2.2C7.8,18.1 8,17.8 8,17.5v-2.9c0.9,-0.3 1.7,-0.5 2.7,-0.6l8.5,8.5l1.4,-1.4L2.2,2.8L0.8,4.2z"
+-    android:fillColor="?android:attr/colorPrimary"/>
++    android:fillColor="#FF000000"/>
+   <path
+       android:pathData="M11,2h2v5h-2z"
+-      android:fillColor="?android:attr/colorPrimary"/>
++      android:fillColor="#FF000000"/>
+   <path
+       android:pathData="M21.2,6.3l-1.4,-1.4l-3.6,3.6l1.4,1.4C17.6,9.8 21,6.3 21.2,6.3z"
+-      android:fillColor="?android:attr/colorPrimary"/>
++      android:fillColor="#FF000000"/>
+   <path
+       android:pathData="M22.9,16.7c-2.8,-3 -6.2,-4.1 -8.4,-4.5l7.2,7.2l1.3,-1.3C23.3,17.7 23.3,17.1 22.9,16.7z"
+-      android:fillColor="?android:attr/colorPrimary"/>
++      android:fillColor="#FF000000"/>
+ </vector>
+diff --git a/res/layout/preference_battery_header_text.xml b/res/layout/preference_battery_header_text.xml
+--- a/res/layout/preference_battery_header_text.xml
++++ b/res/layout/preference_battery_header_text.xml
+@@ -21,7 +21,7 @@
+     android:paddingStart="?android:attr/listPreferredItemPaddingStart"
+     android:paddingEnd="?android:attr/listPreferredItemPaddingEnd"
+     android:layout_marginTop="-6dp"
+-    android:paddingBottom="16dp">
++    android:paddingBottom="0dp">
+ 
+     <TextView
+         android:id="@+id/text"
+diff --git a/res/xml/gestures.xml b/res/xml/gestures.xml
+--- a/res/xml/gestures.xml
++++ b/res/xml/gestures.xml
+@@ -49,6 +49,12 @@
+         settings:controller="com.android.settings.gestures.SystemNavigationPreferenceController"
+         settings:keywords="@string/keywords_system_navigation" />
+ 
++    <SwitchPreferenceCompat
++        android:key="search_gesture_press_hold"
++        android:title="@string/search_gesture_feature_title"
++        android:summary="@string/search_gesture_feature_summary"
++        settings:controller="com.android.settings.gestures.NavigationSettingsContextualSearchController" />
++
+     <Preference
+         android:key="gesture_one_handed"
+         android:title="@string/one_handed_title"
+diff --git a/src/com/android/settings/accessibility/VibrationIntensityPreferenceController.java b/src/com/android/settings/accessibility/VibrationIntensityPreferenceController.java
+--- a/src/com/android/settings/accessibility/VibrationIntensityPreferenceController.java
++++ b/src/com/android/settings/accessibility/VibrationIntensityPreferenceController.java
+@@ -77,7 +77,7 @@ public abstract class VibrationIntensityPreferenceController extends SliderPrefe
+         preference.setMin(getMin());
+         preference.setMax(getMax());
+         preference.setSliderIncrement(1); // Discrete slider
+-        preference.setTickVisible(true); // Show ticks on slider
++        preference.setTickVisible(false); // No tick marks on the intensity slider
+         // Haptics previews played by the Settings app don't bypass user settings to be played.
+         // The sliders continuously updates the intensity value so the previews can apply them.
+         preference.setUpdatesContinuously(true);
+diff --git a/src/com/android/settings/gestures/SystemNavigationGestureSettings.java b/src/com/android/settings/gestures/SystemNavigationGestureSettings.java
+--- a/src/com/android/settings/gestures/SystemNavigationGestureSettings.java
++++ b/src/com/android/settings/gestures/SystemNavigationGestureSettings.java
+@@ -226,6 +226,21 @@ public class SystemNavigationGestureSettings extends RadioButtonPickerFragment i
+ 
+     @Override
+     protected boolean setDefaultKey(String key) {
++        // Picking a virtual navigation layout on a device that keeps its hardware keys also
++        // turns on the on-screen navigation bar, so the choice is visible immediately.
++        if (getResources().getBoolean(com.android.internal.R.bool.config_navBarEnabledSetting)) {
++            lineageos.providers.LineageSettings.System.putIntForUser(
++                    requireContext().getContentResolver(),
++                    lineageos.providers.LineageSettings.System.FORCE_SHOW_NAVBAR,
++                    1, USER_CURRENT);
++            final lineageos.hardware.LineageHardwareManager hardware =
++                    lineageos.hardware.LineageHardwareManager.getInstance(requireContext());
++            if (hardware.isSupported(
++                    lineageos.hardware.LineageHardwareManager.FEATURE_KEY_DISABLE)) {
++                hardware.set(
++                        lineageos.hardware.LineageHardwareManager.FEATURE_KEY_DISABLE, true);
++            }
++        }
+         setCurrentSystemNavigationMode(mOverlayManager, key);
+         setIllustrationVideo(mVideoPreference, key);
+         return true;
+diff --git a/src/com/android/settings/gestures/SystemNavigationPreferenceController.java b/src/com/android/settings/gestures/SystemNavigationPreferenceController.java
+--- a/src/com/android/settings/gestures/SystemNavigationPreferenceController.java
++++ b/src/com/android/settings/gestures/SystemNavigationPreferenceController.java
+@@ -62,6 +62,10 @@ public class SystemNavigationPreferenceController extends BasePreferenceControll
+         boolean hasNavigationBar = false;
+         final boolean configEnabled = context.getResources().getBoolean(
+                 com.android.internal.R.bool.config_swipe_up_gesture_setting_available);
++        final boolean configNavBarEnabledSetting = context.getResources().getBoolean(
++                com.android.internal.R.bool.config_navBarEnabledSetting);
++        final boolean configSupportsNavBar = context.getResources().getBoolean(
++                com.android.internal.R.bool.config_showNavigationBar);
+ 
+         try {
+             IWindowManager windowManager = WindowManagerGlobal.getWindowManagerService();
+@@ -70,9 +74,12 @@ public class SystemNavigationPreferenceController extends BasePreferenceControll
+             // no window manager? good luck with that
+         }
+ 
+-        // Skip if the swipe up settings are not available
+-        // or if on-screen navbar is disabled (for devices with hardware keys)
+-        if (!configEnabled || !hasNavigationBar) {
++        // Skip if the swipe up settings are not available. Devices that can toggle the
++        // on-screen navigation bar at runtime keep Navigation Mode visible even while the
++        // bar is currently hidden, so the user can pick a virtual navigation layout there.
++        final boolean supportsNavigation = hasNavigationBar
++                || (configNavBarEnabledSetting && configSupportsNavBar);
++        if (!configEnabled || !supportsNavigation) {
+             return false;
+         }
+ 
+diff --git a/src/com/android/settings/network/CellularSecurityPreferenceController.java b/src/com/android/settings/network/CellularSecurityPreferenceController.java
+--- a/src/com/android/settings/network/CellularSecurityPreferenceController.java
++++ b/src/com/android/settings/network/CellularSecurityPreferenceController.java
+@@ -46,11 +46,6 @@ import java.util.List;
+ public class CellularSecurityPreferenceController extends BasePreferenceController {
+ 
+     private static final String LOG_TAG = "CellularSecurityPreferenceController";
+-    private static final long BITMASK_2G = TelephonyManager.NETWORK_TYPE_BITMASK_GSM
+-            | TelephonyManager.NETWORK_TYPE_BITMASK_GPRS
+-            | TelephonyManager.NETWORK_TYPE_BITMASK_EDGE
+-            | TelephonyManager.NETWORK_TYPE_BITMASK_CDMA
+-            | TelephonyManager.NETWORK_TYPE_BITMASK_1xRTT;
+ 
+     private @Nullable TelephonyManager mTelephonyManager;
+ 
+@@ -87,62 +82,10 @@ public class CellularSecurityPreferenceController extends BasePreferenceControll
+             return CONDITIONALLY_UNAVAILABLE;
+         }
+ 
+-        boolean isNullCipherDisablementAvailable = false;
+-        boolean areCellSecNotificationsAvailable = false;
+-        try {
+-            mTelephonyManager.isNullCipherAndIntegrityPreferenceEnabled();
+-            isNullCipherDisablementAvailable = true; // true because it doesn't throw an exception,
+-                                                     // we don't want the value of
+-                                                     // isNullCipherAndIntegrityEnabled()
+-        } catch (UnsupportedOperationException e) {
+-            Log.i(LOG_TAG, "Null cipher enablement is unsupported, hiding divider: "
+-                    + e.getMessage());
+-        } catch (IllegalStateException e) {
+-            Log.e(LOG_TAG,
+-                    "Failed isNullCipherAndIntegrityEnabled. Setting availability to "
+-                            + "UNSUPPORTED_ON_DEVICE. Exception: "
+-                            + e.getMessage());
+-        }
+-
+-        try {
+-            // Must call both APIs, as we can't use the combined toggle if both aren't available
+-            areNotificationsEnabled();
+-            areCellSecNotificationsAvailable = true; // true because it doesn't throw an exception
+-                                                     // and we don't want the value of
+-                                                     // areNotificationsEnabled()
+-        } catch (UnsupportedOperationException e) {
+-            Log.i(LOG_TAG, "Cellular security notifications are unsupported, hiding divider: "
+-                    + e.getMessage());
+-        } catch (IllegalStateException e) {
+-            Log.e(LOG_TAG,
+-                    "Failed isNullCipherNotificationsEnabled, "
+-                            + "isCellularIdentifierDisclosureNotificationsEnabled. "
+-                            + "Setting availability to UNSUPPORTED_ON_DEVICE. Exception: "
+-                            + e.getMessage());
+-        }
+-
+-        // If allowed network modes APIs are not available, or 2G is unsupported by this
+-        // modem, the 2G network protection is not shown.
+-        boolean is2gSupported = false;
+-        boolean isRadioCapabilitySupported = false;
+-
+-        if ((mTelephonyManager.getSupportedRadioAccessFamily() & BITMASK_2G) != 0) {
+-            is2gSupported = true;
+-        }
+-
+-        try {
+-            isRadioCapabilitySupported = mTelephonyManager.isRadioInterfaceCapabilitySupported(
+-                    mTelephonyManager.CAPABILITY_USES_ALLOWED_NETWORK_TYPES_BITMASK);
+-        } catch (UnsupportedOperationException e) {
+-            Log.e(LOG_TAG, "Radio interface capability unsupported", e);
+-        }
+-
+-        if (isNullCipherDisablementAvailable || areCellSecNotificationsAvailable
+-                || (isRadioCapabilitySupported && is2gSupported)) {
+-            return AVAILABLE;
+-        } else {
+-            return UNSUPPORTED_ON_DEVICE;
+-        }
++        // Keep the entry available whenever a SIM is present. Some radio HALs do not
++        // implement every individual control, but the screen still exposes the controls
++        // that are supported instead of hiding the whole category.
++        return AVAILABLE;
+     }
+ 
+     @Override
+@@ -154,12 +97,6 @@ public class CellularSecurityPreferenceController extends BasePreferenceControll
+             Log.w(LOG_TAG, "Telephony manager not yet initialized");
+             return false;
+         }
+-        if (!isSafetyCenterSupported() && !mTelephonyManager.isRadioInterfaceCapabilitySupported(
+-                mTelephonyManager.CAPABILITY_USES_ALLOWED_NETWORK_TYPES_BITMASK)) {
+-            // Realistically, it's unlikely to end up in handlePreferenceTreeClick if SafetyCenter
+-            // isn't supported on the device and the IRadio version is below 1.6.
+-            return false;
+-        }
+         Log.v(LOG_TAG, "Load mobile network security screen.");
+         final Bundle bundle = new Bundle();
+         bundle.putString(CellularSecuritySettingsFragment.KEY_CELLULAR_SECURITY_PREFERENCE, "");
+diff --git a/src/com/android/settings/network/NetworkProviderCallsSmsController.kt b/src/com/android/settings/network/NetworkProviderCallsSmsController.kt
+--- a/src/com/android/settings/network/NetworkProviderCallsSmsController.kt
++++ b/src/com/android/settings/network/NetworkProviderCallsSmsController.kt
+@@ -29,7 +29,6 @@ import androidx.preference.PreferenceScreen
+ import com.android.settings.R
+ import com.android.settings.Utils
+ import com.android.settings.core.BasePreferenceController
+-import com.android.settings.flags.Flags
+ import com.android.settingslib.RestrictedPreference
+ import com.android.settingslib.Utils as LibUtils
+ import com.android.settingslib.spa.framework.util.collectLatestWithLifecycle
+@@ -64,7 +63,6 @@ open class NetworkProviderCallsSmsController @JvmOverloads constructor(
+     }
+ 
+     override fun getAvailabilityStatus() = when {
+-        Flags.isDualSimOnboardingEnabled() -> UNSUPPORTED_ON_DEVICE
+         !Utils.isVoiceCapable(mContext) -> UNSUPPORTED_ON_DEVICE
+         !mContext.userManager.isAdminUser -> DISABLED_FOR_USER
+         else -> AVAILABLE
+diff --git a/src/com/android/settings/network/NetworkProviderCallsSmsFragment.java b/src/com/android/settings/network/NetworkProviderCallsSmsFragment.java
+--- a/src/com/android/settings/network/NetworkProviderCallsSmsFragment.java
++++ b/src/com/android/settings/network/NetworkProviderCallsSmsFragment.java
+@@ -25,7 +25,6 @@ import androidx.annotation.VisibleForTesting;
+ import com.android.settings.R;
+ import com.android.settings.Utils;
+ import com.android.settings.dashboard.DashboardFragment;
+-import com.android.settings.flags.Flags;
+ import com.android.settings.network.telephony.CallsDefaultSubscriptionController;
+ import com.android.settings.network.telephony.NetworkProviderWifiCallingPreferenceController;
+ import com.android.settings.network.telephony.SmsDefaultSubscriptionController;
+@@ -93,8 +92,7 @@ public class NetworkProviderCallsSmsFragment extends DashboardFragment {
+ 
+                 @Override
+                 protected boolean isPageSearchEnabled(Context context) {
+-                    return !Flags.isDualSimOnboardingEnabled()
+-                            && Utils.isVoiceCapable(context)
++                    return Utils.isVoiceCapable(context)
+                             && context.getSystemService(UserManager.class).isAdminUser();
+                 }
+             };
+diff --git a/src/com/android/settings/network/PrivateDnsPreferenceController.java b/src/com/android/settings/network/PrivateDnsPreferenceController.java
+--- a/src/com/android/settings/network/PrivateDnsPreferenceController.java
++++ b/src/com/android/settings/network/PrivateDnsPreferenceController.java
+@@ -23,15 +23,10 @@ import static android.provider.Settings.Global.PRIVATE_DNS_DEFAULT_MODE;
+ import static android.provider.Settings.Global.PRIVATE_DNS_MODE;
+ import static android.provider.Settings.Global.PRIVATE_DNS_SPECIFIER;
+ 
+-import android.content.ContentResolver;
+ import android.content.Context;
+ import android.content.res.Resources;
+ import android.database.ContentObserver;
+-import android.net.ConnectivityManager;
+-import android.net.ConnectivityManager.NetworkCallback;
+ import android.net.ConnectivitySettingsManager;
+-import android.net.LinkProperties;
+-import android.net.Network;
+ import android.net.Uri;
+ import android.os.Handler;
+ import android.os.Looper;
+@@ -42,7 +37,6 @@ import android.provider.Settings;
+ import androidx.preference.Preference;
+ import androidx.preference.PreferenceScreen;
+ 
+-import com.android.internal.util.ArrayUtils;
+ import com.android.settings.R;
+ import com.android.settings.core.BasePreferenceController;
+ import com.android.settings.core.PreferenceControllerMixin;
+@@ -52,9 +46,6 @@ import com.android.settingslib.core.lifecycle.LifecycleObserver;
+ import com.android.settingslib.core.lifecycle.events.OnStart;
+ import com.android.settingslib.core.lifecycle.events.OnStop;
+ 
+-import java.net.InetAddress;
+-import java.util.List;
+-
+ public class PrivateDnsPreferenceController extends BasePreferenceController
+         implements PreferenceControllerMixin, LifecycleObserver, OnStart, OnStop {
+     private static final String KEY_PRIVATE_DNS_SETTINGS = "private_dns_settings";
+@@ -70,15 +61,12 @@ public class PrivateDnsPreferenceController extends BasePreferenceController
+ 
+     private final Handler mHandler;
+     private final ContentObserver mSettingsObserver;
+-    private final ConnectivityManager mConnectivityManager;
+-    private LinkProperties mLatestLinkProperties;
+     private Preference mPreference;
+ 
+     public PrivateDnsPreferenceController(Context context) {
+         super(context, KEY_PRIVATE_DNS_SETTINGS);
+         mHandler = new Handler(Looper.getMainLooper());
+         mSettingsObserver = new PrivateDnsSettingsObserver(mHandler);
+-        mConnectivityManager = context.getSystemService(ConnectivityManager.class);
+     }
+ 
+     @Override
+@@ -108,46 +96,31 @@ public class PrivateDnsPreferenceController extends BasePreferenceController
+         for (Uri uri : SETTINGS_URIS) {
+             mContext.getContentResolver().registerContentObserver(uri, false, mSettingsObserver);
+         }
+-        final Network defaultNetwork = mConnectivityManager.getActiveNetwork();
+-        if (defaultNetwork != null) {
+-            mLatestLinkProperties = mConnectivityManager.getLinkProperties(defaultNetwork);
+-        }
+-        mConnectivityManager.registerDefaultNetworkCallback(mNetworkCallback, mHandler);
+     }
+ 
+     @Override
+     public void onStop() {
+         mContext.getContentResolver().unregisterContentObserver(mSettingsObserver);
+-        mConnectivityManager.unregisterNetworkCallback(mNetworkCallback);
+     }
+ 
+     @Override
+     public CharSequence getSummary() {
+         final Resources res = mContext.getResources();
+-        final ContentResolver cr = mContext.getContentResolver();
+         final int mode = ConnectivitySettingsManager.getPrivateDnsMode(mContext);
+-        final LinkProperties lp = mLatestLinkProperties;
+-        final List<InetAddress> dnses = (lp == null) ? null : lp.getValidatedPrivateDnsServers();
+-        final boolean dnsesResolved = !ArrayUtils.isEmpty(dnses);
+         switch (mode) {
+             case PRIVATE_DNS_MODE_OFF:
+                 return res.getString(com.android.settingslib.R.string.private_dns_mode_off);
+             case PRIVATE_DNS_MODE_CLOUDFLARE:
++                return res.getString(R.string.private_dns_mode_cloudflare);
+             case PRIVATE_DNS_MODE_OPPORTUNISTIC:
+-                return dnsesResolved ? res.getString(R.string.private_dns_mode_on)
+-                        : res.getString(
+-                                com.android.settingslib.R.string.private_dns_mode_opportunistic);
++                return res.getString(
++                        com.android.settingslib.R.string.private_dns_mode_opportunistic);
+             case PRIVATE_DNS_MODE_PROVIDER_HOSTNAME:
+-                if (!dnsesResolved) {
+-                    return res.getString(
+-                            com.android.settingslib.R.string.private_dns_mode_provider_failure);
+-                }
+                 final String privateDnsHostname =
+                         ConnectivitySettingsManager.getPrivateDnsHostname(mContext);
+-                final String cloudflareHostname =
+-                        res.getString(R.string.private_dns_hostname_cloudflare);
+-                if (privateDnsHostname.equals(cloudflareHostname)) {
+-                    return res.getString(R.string.private_dns_mode_cloudflare);
++                if (privateDnsHostname == null || privateDnsHostname.isEmpty()) {
++                    return res.getString(
++                            com.android.settingslib.R.string.private_dns_mode_provider_failure);
+                 }
+                 return privateDnsHostname;
+         }
+@@ -178,21 +151,4 @@ public class PrivateDnsPreferenceController extends BasePreferenceController
+             }
+         }
+     }
+-
+-    private final NetworkCallback mNetworkCallback = new NetworkCallback() {
+-        @Override
+-        public void onLinkPropertiesChanged(Network network, LinkProperties lp) {
+-            mLatestLinkProperties = lp;
+-            if (mPreference != null) {
+-                updateState(mPreference);
+-            }
+-        }
+-        @Override
+-        public void onLost(Network network) {
+-            mLatestLinkProperties = null;
+-            if (mPreference != null) {
+-                updateState(mPreference);
+-            }
+-        }
+-    };
+ }
+diff --git a/src/com/android/settings/spa/network/SimsSection.kt b/src/com/android/settings/spa/network/SimsSection.kt
+--- a/src/com/android/settings/spa/network/SimsSection.kt
++++ b/src/com/android/settings/spa/network/SimsSection.kt
+@@ -21,10 +21,6 @@ import android.content.Intent
+ import android.os.UserManager
+ import android.telephony.SubscriptionInfo
+ import android.telephony.euicc.EuiccManager
+-import androidx.compose.material.icons.Icons
+-import androidx.compose.material.icons.outlined.Add
+-import androidx.compose.material.icons.outlined.SimCard
+-import androidx.compose.material.icons.outlined.SimCardDownload
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.State
+ import androidx.compose.runtime.getValue
+@@ -49,7 +45,6 @@ import com.android.settings.network.telephony.phoneNumberFlow
+ import com.android.settingslib.spa.widget.preference.PreferenceModel
+ import com.android.settingslib.spa.widget.preference.SwitchPreferenceModel
+ import com.android.settingslib.spa.widget.ui.Category
+-import com.android.settingslib.spa.widget.ui.SettingsIcon
+ import com.android.settingslib.spaprivileged.model.enterprise.Restrictions
+ import com.android.settingslib.spaprivileged.template.preference.RestrictedPreference
+ import com.android.settingslib.spaprivileged.template.preference.RestrictedTwoTargetSwitchPreference
+@@ -128,7 +123,10 @@ private fun SimPreference(subInfo: SubscriptionInfo) {
+ 
+ @Composable
+ private fun SimIcon(isEmbedded: Boolean) {
+-    SettingsIcon(if (isEmbedded) Icons.Outlined.SimCardDownload else Icons.Outlined.SimCard)
++    ExpressiveMenuIcon(
++        if (isEmbedded) R.drawable.expressive_menu_ic_sim_card_download
++        else R.drawable.expressive_menu_ic_sim_card
++    )
+ }
+ 
+ @Composable
+@@ -157,7 +155,9 @@ private fun AddSim() {
+                 object : PreferenceModel {
+                     override val title = stringResource(id = R.string.mobile_network_list_add_more)
+                     override val enabled = { isEuiccAvailable }
+-                    override val icon = @Composable { SettingsIcon(Icons.Outlined.Add) }
++                    override val icon = @Composable {
++                        ExpressiveMenuIcon(R.drawable.expressive_menu_ic_add_40dp)
++                    }
+                     override val onClick = {
+                         if (isSatelliteSessionStarted) {
+                             startSatelliteWarningDialogFlow(context)
+diff --git a/res/drawable/expressive_menu_ic_sim_card_download.xml b/res/drawable/expressive_menu_ic_sim_card_download.xml
+new file mode 100644
+--- /dev/null
++++ b/res/drawable/expressive_menu_ic_sim_card_download.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<!-- Settings menu icon style: cyan circle with the ic_sim_card_download symbol -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_cyan_bg" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset">
++        <com.android.settings.widget.TintDrawable
++            android:drawable="@drawable/ic_sim_card_download"
++            android:tint="@color/homepage_cyan_fg" />
++    </item>
++</layer-list>

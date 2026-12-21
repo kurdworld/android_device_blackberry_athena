@@ -1,60 +1,37 @@
-diff --git a/res/layout/app_picker_item.xml b/res/layout/app_picker_item.xml
-new file mode 100644
-index 0000000..605682a
---- /dev/null
-+++ b/res/layout/app_picker_item.xml
-@@ -0,0 +1,34 @@
-+<?xml version="1.0" encoding="utf-8"?>
-+<!--
-+     Copyright (C) 2026 The LineageOS Project
-+     SPDX-License-Identifier: Apache-2.0
-+-->
-+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-+    android:layout_width="match_parent"
-+    android:layout_height="wrap_content"
-+    android:minHeight="64dp"
-+    android:orientation="horizontal"
-+    android:gravity="center_vertical"
-+    android:background="?android:attr/selectableItemBackground"
-+    android:paddingStart="24dp"
-+    android:paddingEnd="24dp"
-+    android:paddingTop="8dp"
-+    android:paddingBottom="8dp">
-+
-+    <ImageView
-+        android:id="@+id/app_icon"
-+        android:layout_width="32dp"
-+        android:layout_height="32dp"
-+        android:importantForAccessibility="no" />
-+
-+    <TextView
-+        android:id="@+id/app_name"
-+        android:layout_width="0dp"
-+        android:layout_height="wrap_content"
-+        android:layout_weight="1"
-+        android:layout_marginStart="20dp"
-+        android:textAppearance="?android:attr/textAppearanceListItem"
-+        android:maxLines="2"
-+        android:ellipsize="end" />
-+
-+</LinearLayout>
 diff --git a/res/values/arrays.xml b/res/values/arrays.xml
-index e41bcd3..30aacef 100644
+index e41bcd3..35b489f 100644
 --- a/res/values/arrays.xml
 +++ b/res/values/arrays.xml
-@@ -87,6 +87,7 @@
+@@ -83,10 +83,17 @@
+         <item>@string/hardware_keys_action_last_app</item>
+         <item>@string/hardware_keys_action_split_screen</item>
+         <item>@string/hardware_keys_action_kill_app</item>
+-        <item>@string/hardware_keys_action_play_pause_music</item>
++        <item>@string/hardware_keys_action_play_pause</item>
          <item>@string/hardware_keys_action_screenshot</item>
          <item>@string/hardware_keys_action_partial_screenshot</item>
          <item>@string/hardware_keys_action_cycle_ringer_mode</item>
 +        <item>@string/hardware_keys_action_custom_app</item>
++        <item>@string/hardware_keys_action_home_screen</item>
++        <item>@string/hardware_keys_action_volume_up</item>
++        <item>@string/hardware_keys_action_volume_down</item>
++        <item>@string/hardware_keys_action_brightness_up</item>
++        <item>@string/hardware_keys_action_brightness_down</item>
++        <item>@string/hardware_keys_action_open_notifications</item>
      </string-array>
  
      <string-array name="hardware_keys_action_values" translatable="false">
-@@ -105,6 +106,38 @@
+@@ -105,6 +112,44 @@
          <item>12</item>
          <item>13</item>
          <item>14</item>
 +        <item>15</item>
++        <item>16</item>
++        <item>17</item>
++        <item>18</item>
++        <item>19</item>
++        <item>20</item>
++        <item>21</item>
 +    </string-array>
 +
 +    <!-- BlackBerry KEY2 Sym, Function and Convenience key actions -->
@@ -103,7 +80,7 @@ index 65a9e1f..cfeaecf 100644
 +
  </resources>
 diff --git a/res/values/strings.xml b/res/values/strings.xml
-index 92ae00d..d23ecf7 100644
+index 92ae00d..d05ce97 100644
 --- a/res/values/strings.xml
 +++ b/res/values/strings.xml
 @@ -188,8 +188,17 @@
@@ -124,21 +101,65 @@ index 92ae00d..d23ecf7 100644
      <string name="hardware_keys_action_nothing">No action</string>
      <string name="hardware_keys_action_menu">Open/close menu</string>
      <string name="hardware_keys_action_app_switch">Recent apps switcher</string>
-@@ -205,6 +214,9 @@
+@@ -201,10 +210,20 @@
+     <string name="hardware_keys_action_last_app">Last app</string>
+     <string name="hardware_keys_action_split_screen">Split screen</string>
+     <string name="hardware_keys_action_kill_app">Kill foreground app</string>
++    <string name="hardware_keys_action_play_pause">Play / pause</string>
+     <string name="hardware_keys_action_play_pause_music" translatable="false">@string/touchscreen_gesture_action_play_pause_music</string>
      <string name="hardware_keys_action_screenshot" translatable="false">@string/power_menu_screenshot_title</string>
      <string name="hardware_keys_action_partial_screenshot">Partial screenshot</string>
      <string name="hardware_keys_action_cycle_ringer_mode">Cycle ringer mode</string>
 +    <string name="hardware_keys_action_custom_app">Custom app</string>
++    <string name="hardware_keys_action_home_screen">Home screen</string>
++    <string name="hardware_keys_action_volume_up">Volume up</string>
++    <string name="hardware_keys_action_volume_down">Volume down</string>
++    <string name="hardware_keys_action_brightness_up">Brightness up</string>
++    <string name="hardware_keys_action_brightness_down">Brightness down</string>
++    <string name="hardware_keys_action_open_notifications">Open notifications</string>
 +    <string name="hardware_keys_custom_app_summary_format">Custom App: %1$s</string>
 +    <string name="hardware_keys_custom_app_none">None</string>
      <string name="camera_sleep_on_release_title">Screen peek</string>
      <string name="camera_sleep_on_release_summary">A half press will keep the screen on only while the button is held down</string>
      <string name="camera_launch_title">Launch camera</string>
+@@ -246,8 +265,9 @@
+     <string name="backlight_summary_enabled">Enabled</string>
+ 
+     <!-- Buttons - Enable navbar -->
++    <string name="on_screen_navigation_bar_title">On-screen navigation bar</string>
+     <string name="disable_navkeys_title">Enable on-screen nav bar</string>
+-    <string name="disable_navkeys_summary">Enable on-screen navigation bar and disable hardware buttons</string>
++    <string name="disable_navkeys_summary">Show navigation buttons on screen instead of relying only on the hardware keys</string>
+ 
+     <!-- Buttons - Swap capacitive keys -->
+     <string name="swap_capacitive_keys_title">Swap capacitive buttons</string>
 diff --git a/res/xml/button_settings.xml b/res/xml/button_settings.xml
-index 72f2b36..30c0ae7 100644
+index 72f2b36..fbce907 100644
 --- a/res/xml/button_settings.xml
 +++ b/res/xml/button_settings.xml
-@@ -113,6 +113,85 @@
+@@ -12,11 +12,16 @@
+     android:key="button_settings"
+     android:title="@string/button_pref_title">
+ 
+-    <SwitchPreferenceCompat
+-        android:key="disable_nav_keys"
+-        android:title="@string/disable_navkeys_title"
+-        android:summary="@string/disable_navkeys_summary"
+-        android:defaultValue="false" />
++    <PreferenceCategory
++        android:key="on_screen_navigation_bar_category"
++        android:title="@string/on_screen_navigation_bar_title">
++
++        <SwitchPreferenceCompat
++            android:key="disable_nav_keys"
++            android:title="@string/disable_navkeys_title"
++            android:summary="@string/disable_navkeys_summary"
++            android:defaultValue="false" />
++    </PreferenceCategory>
+ 
+     <SwitchPreferenceCompat
+         android:key="swap_capacitive_keys"
+@@ -113,6 +118,85 @@
  
      </PreferenceCategory>
  
@@ -225,10 +246,16 @@ index 72f2b36..30c0ae7 100644
          android:key="home_key"
          android:title="@string/hardware_keys_home_key_title" >
 diff --git a/src/org/lineageos/lineageparts/input/ButtonSettings.java b/src/org/lineageos/lineageparts/input/ButtonSettings.java
-index 47b6daf..044d642 100644
+index 47b6daf..328f6ab 100644
 --- a/src/org/lineageos/lineageparts/input/ButtonSettings.java
 +++ b/src/org/lineageos/lineageparts/input/ButtonSettings.java
-@@ -12,11 +12,17 @@ import static com.android.systemui.shared.recents.utilities.Utilities.isLargeScr
+@@ -6,30 +6,39 @@
+ 
+ package org.lineageos.lineageparts.input;
+ 
+-import static android.view.WindowManagerPolicyConstants.NAV_BAR_MODE_3BUTTON_OVERLAY;
+-
+ import static com.android.systemui.shared.recents.utilities.Utilities.isLargeScreen;
  
  import static org.lineageos.internal.util.DeviceKeysConstants.*;
  
@@ -237,7 +264,7 @@ index 47b6daf..044d642 100644
  import android.content.Context;
 +import android.content.Intent;
  import android.content.SharedPreferences;
- import android.content.om.IOverlayManager;
+-import android.content.om.IOverlayManager;
 +import android.content.pm.ActivityInfo;
 +import android.content.pm.PackageManager;
 +import android.content.pm.ResolveInfo;
@@ -246,7 +273,11 @@ index 47b6daf..044d642 100644
  import android.os.Bundle;
  import android.os.Handler;
  import android.os.Looper;
-@@ -28,8 +34,15 @@ import android.util.ArraySet;
+ import android.os.RemoteException;
+-import android.os.ServiceManager;
+ import android.os.UserHandle;
+ import android.provider.Settings;
+ import android.util.ArraySet;
  import android.util.Log;
  import android.view.Display;
  import android.view.IWindowManager;
@@ -262,7 +293,7 @@ index 47b6daf..044d642 100644
  import androidx.preference.ListPreference;
  import androidx.preference.Preference;
  import androidx.preference.PreferenceCategory;
-@@ -40,6 +53,7 @@ import androidx.preference.SwitchPreferenceCompat;
+@@ -40,6 +49,7 @@ import androidx.preference.SwitchPreferenceCompat;
  import lineageos.hardware.LineageHardwareManager;
  import lineageos.providers.LineageSettings;
  
@@ -270,7 +301,7 @@ index 47b6daf..044d642 100644
  import org.lineageos.lineageparts.R;
  import org.lineageos.lineageparts.SettingsPreferenceFragment;
  import org.lineageos.lineageparts.search.BaseSearchIndexProvider;
-@@ -50,6 +64,7 @@ import org.lineageos.lineageparts.utils.TelephonyUtils;
+@@ -50,6 +60,7 @@ import org.lineageos.lineageparts.utils.TelephonyUtils;
  import java.util.ArrayList;
  import java.util.Arrays;
  import java.util.List;
@@ -278,7 +309,15 @@ index 47b6daf..044d642 100644
  import java.util.Set;
  
  public class ButtonSettings extends SettingsPreferenceFragment
-@@ -109,6 +124,98 @@ public class ButtonSettings extends SettingsPreferenceFragment
+@@ -80,6 +91,7 @@ public class ButtonSettings extends SettingsPreferenceFragment
+     private static final String KEY_VOLUME_WAKE_SCREEN = "volume_wake_screen";
+     private static final String KEY_VOLUME_ANSWER_CALL = "volume_answer_call";
+     private static final String KEY_DISABLE_NAV_KEYS = "disable_nav_keys";
++    private static final String KEY_ON_SCREEN_NAV_BAR_CATEGORY = "on_screen_navigation_bar_category";
+     private static final String KEY_NAVIGATION_BACK_LONG_PRESS = "navigation_back_long_press";
+     private static final String KEY_NAVIGATION_HOME_LONG_PRESS = "navigation_home_long_press";
+     private static final String KEY_NAVIGATION_HOME_DOUBLE_TAP = "navigation_home_double_tap";
+@@ -109,6 +121,98 @@ public class ButtonSettings extends SettingsPreferenceFragment
      private static final String CATEGORY_NAVBAR = "navigation_bar_category";
      private static final String CATEGORY_EXTRAS = "extras_category";
  
@@ -377,7 +416,15 @@ index 47b6daf..044d642 100644
      private ListPreference mBackLongPressAction;
      private ListPreference mHomeLongPressAction;
      private ListPreference mHomeDoubleTapAction;
-@@ -178,6 +285,13 @@ public class ButtonSettings extends SettingsPreferenceFragment
+@@ -135,6 +239,7 @@ public class ButtonSettings extends SettingsPreferenceFragment
+     private SwitchPreferenceCompat mEnableTaskbar;
+ 
+     private PreferenceCategory mNavigationPreferencesCat;
++    private PreferenceCategory mOnScreenNavigationBarCat;
+ 
+     private Handler mHandler;
+ 
+@@ -178,6 +283,13 @@ public class ButtonSettings extends SettingsPreferenceFragment
          final PreferenceCategory volumeCategory = prefScreen.findPreference(CATEGORY_VOLUME);
          final PreferenceCategory cameraCategory = prefScreen.findPreference(CATEGORY_CAMERA);
          final PreferenceCategory extrasCategory = prefScreen.findPreference(CATEGORY_EXTRAS);
@@ -391,7 +438,7 @@ index 47b6daf..044d642 100644
  
          // Power button ends calls.
          mPowerEndCall = findPreference(KEY_POWER_END_CALL);
-@@ -195,6 +309,18 @@ public class ButtonSettings extends SettingsPreferenceFragment
+@@ -195,8 +307,26 @@ public class ButtonSettings extends SettingsPreferenceFragment
  
          mHandler = new Handler(Looper.getMainLooper());
  
@@ -409,7 +456,36 @@ index 47b6daf..044d642 100644
 +
          // Force Navigation bar related options
          mDisableNavigationKeys = findPreference(KEY_DISABLE_NAV_KEYS);
++        mOnScreenNavigationBarCat = prefScreen.findPreference(KEY_ON_SCREEN_NAV_BAR_CATEGORY);
++        if (!getResources().getBoolean(
++                    com.android.internal.R.bool.config_navBarEnabledSetting)
++                && !isKeyDisablerSupported(getActivity())) {
++            prefScreen.removePreference(mOnScreenNavigationBarCat);
++        }
  
+         mNavigationPreferencesCat = findPreference(CATEGORY_NAVBAR);
+ 
+@@ -247,15 +377,11 @@ public class ButtonSettings extends SettingsPreferenceFragment
+         // Edge long swipe gesture
+         mEdgeLongSwipeAction = initList(KEY_EDGE_LONG_SWIPE, edgeLongSwipeAction);
+ 
+-        // Hardware key disabler
+-        if (isKeyDisablerSupported(getActivity())) {
+-            // Remove keys that can be provided by the navbar
+-            updateDisableNavkeysOption();
+-            mNavigationPreferencesCat.setEnabled(mDisableNavigationKeys.isChecked());
+-            mDisableNavigationKeys.setDisableDependentsState(true);
+-        } else {
+-            prefScreen.removePreference(mDisableNavigationKeys);
+-        }
++        // On-screen navigation bar. The KEY2 keeps its hardware navigation keys, but the
++        // on-screen bar can still be switched on independently.
++        updateDisableNavkeysOption();
++        mNavigationPreferencesCat.setEnabled(mDisableNavigationKeys.isChecked());
++        mDisableNavigationKeys.setDisableDependentsState(true);
+         updateDisableNavkeysCategories(mDisableNavigationKeys.isChecked(), /* force */ true);
+ 
+         if (hasPowerKey) {
 @@ -328,7 +454,7 @@ public class ButtonSettings extends SettingsPreferenceFragment
              prefScreen.removePreference(menuCategory);
          }
@@ -812,7 +888,7 @@ index 47b6daf..044d642 100644
      }
  
      private void handleSystemListChange(ListPreference pref, Object newValue, String setting) {
-@@ -642,6 +1133,9 @@ public class ButtonSettings extends SettingsPreferenceFragment
+@@ -642,20 +1133,13 @@ public class ButtonSettings extends SettingsPreferenceFragment
              LineageSettings.System.putInt(getContentResolver(),
                      LineageSettings.System.ENABLE_TASKBAR, ((Boolean) newValue) ? 1 : 0);
              return true;
@@ -822,7 +898,50 @@ index 47b6daf..044d642 100644
          }
          return false;
      }
-@@ -853,6 +1347,23 @@ public class ButtonSettings extends SettingsPreferenceFragment
+ 
+-    private static void setButtonNavigationMode(String overlayPackage) {
+-        IOverlayManager overlayManager = IOverlayManager.Stub.asInterface(
+-                ServiceManager.getService(Context.OVERLAY_SERVICE));
+-        try {
+-            overlayManager.setEnabledExclusiveInCategory(overlayPackage, UserHandle.USER_CURRENT);
+-        } catch (RemoteException e) {
+-            throw e.rethrowFromSystemServer();
+-        }
+-    }
+-
+     private void enablePreference(Preference pref, boolean enabled) {
+         if (pref != null) {
+             pref.setEnabled(enabled);
+@@ -665,13 +1149,16 @@ public class ButtonSettings extends SettingsPreferenceFragment
+     private void writeDisableNavkeysOption(boolean enabled) {
+         LineageSettings.System.putIntForUser(requireActivity().getContentResolver(),
+                 LineageSettings.System.FORCE_SHOW_NAVBAR, enabled ? 1 : 0, UserHandle.USER_CURRENT);
+-        mHardware.set(LineageHardwareManager.FEATURE_KEY_DISABLE, enabled);
++        if (isKeyDisablerSupported(requireActivity())) {
++            mHardware.set(LineageHardwareManager.FEATURE_KEY_DISABLE, enabled);
++        }
+     }
+ 
+     private void updateDisableNavkeysOption() {
+         boolean enabled = LineageSettings.System.getIntForUser(
+                 requireActivity().getContentResolver(),
+-                LineageSettings.System.FORCE_SHOW_NAVBAR, 0, UserHandle.USER_CURRENT) != 0;
++                LineageSettings.System.FORCE_SHOW_NAVBAR,
++                0, UserHandle.USER_CURRENT) != 0;
+ 
+         mDisableNavigationKeys.setChecked(enabled);
+     }
+@@ -810,9 +1297,6 @@ public class ButtonSettings extends SettingsPreferenceFragment
+         } else if (preference == mDisableNavigationKeys) {
+             mDisableNavigationKeys.setEnabled(false);
+             mNavigationPreferencesCat.setEnabled(false);
+-            if (!mDisableNavigationKeys.isChecked()) {
+-                setButtonNavigationMode(NAV_BAR_MODE_3BUTTON_OVERLAY);
+-            }
+             writeDisableNavkeysOption(mDisableNavigationKeys.isChecked());
+             updateDisableNavkeysOption();
+             updateDisableNavkeysCategories(true, false);
+@@ -853,6 +1337,23 @@ public class ButtonSettings extends SettingsPreferenceFragment
          public Set<String> getNonIndexableKeys(Context context) {
              final Set<String> result = new ArraySet<>();
  

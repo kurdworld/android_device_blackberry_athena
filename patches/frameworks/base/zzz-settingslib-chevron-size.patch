@@ -1,0 +1,15 @@
+diff --git a/packages/SettingsLib/SettingsTheme/res/drawable/settingslib_expressive_icon_chevron.xml b/packages/SettingsLib/SettingsTheme/res/drawable/settingslib_expressive_icon_chevron.xml
+index 94476538a6a5c8f11f3adc86c87354889b112d54..17255fd23375288f47900b03ffbc99610af0e768 100644
+--- a/packages/SettingsLib/SettingsTheme/res/drawable/settingslib_expressive_icon_chevron.xml
++++ b/packages/SettingsLib/SettingsTheme/res/drawable/settingslib_expressive_icon_chevron.xml
+@@ -16,8 +16,8 @@
+   -->
+ 
+ <vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:width="18dp"
+-    android:height="18dp"
++    android:width="28dp"
++    android:height="28dp"
+     android:viewportWidth="960"
+     android:viewportHeight="960"
+     android:tint="@color/settingslib_materialColorOnSurfaceVariant"

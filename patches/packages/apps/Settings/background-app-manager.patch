@@ -1,0 +1,752 @@
+diff --git a/res/xml/apps.xml b/res/xml/apps.xml
+index b6874973b22..675a6ba4a53 100644
+--- a/res/xml/apps.xml
++++ b/res/xml/apps.xml
+@@ -97,18 +97,6 @@
+         settings:keywords="app_hibernation_key"
+         settings:controller="com.android.settings.applications.HibernatedAppsPreferenceController"/>
+ 
+-    <Preference
+-        android:key="app_battery_usage"
+-        android:order="17"
+-        android:title="@string/app_battery_usage_title"
+-        android:summary="@string/app_battery_usage_summary"
+-        settings:controller="com.android.settings.applications.AppBatteryUsagePreferenceController"
+-        android:fragment="com.android.settings.applications.manageapplications.ManageApplications">
+-        <extra
+-            android:name="classname"
+-            android:value="com.android.settings.Settings$AppBatteryUsageActivity"/>
+-    </Preference>
+-
+     <Preference
+         android:key="special_access"
+         android:fragment="com.android.settings.applications.specialaccess.SpecialAccessSettings"
+diff --git a/res/xml/background_app_manager.xml b/res/xml/background_app_manager.xml
+new file mode 100644
+index 00000000000..b245bb00da2
+--- /dev/null
++++ b/res/xml/background_app_manager.xml
+@@ -0,0 +1,60 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2026 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<PreferenceScreen
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:key="background_app_manager_screen"
++    android:title="@string/background_app_manager_title">
++
++    <SwitchPreferenceCompat
++        android:key="background_apps_master"
++        android:title="@string/background_apps_master_title"
++        android:summary="@string/background_apps_master_summary"
++        android:defaultValue="true"
++        android:persistent="false" />
++
++    <ListPreference
++        android:key="background_app_sort_order"
++        android:title="@string/background_app_sort_title"
++        android:summary="@string/background_app_sort_summary"
++        android:entries="@array/background_app_sort_entries"
++        android:entryValues="@array/background_app_sort_values"
++        android:defaultValue="alpha"
++        android:persistent="true" />
++
++    <SwitchPreferenceCompat
++        android:key="show_system_apps"
++        android:title="@string/background_app_show_system_title"
++        android:summary="@string/background_app_show_system_summary"
++        android:defaultValue="false"
++        android:persistent="false" />
++
++    <PreferenceCategory
++        android:key="background_apps_category"
++        android:title="@string/keywords_applications_settings">
++
++        <Preference
++            android:key="background_apps_loading"
++            android:title="@string/background_app_manager_loading"
++            android:selectable="false"
++            android:persistent="false" />
++    </PreferenceCategory>
++
++    <com.android.settingslib.widget.FooterPreference
++        android:key="background_apps_footer"
++        android:title="@string/background_apps_footer"
++        android:persistent="false" />
++</PreferenceScreen>
+diff --git a/res/xml/power_usage_summary.xml b/res/xml/power_usage_summary.xml
+index 950ca2de9e9..41e6b98ae4a 100644
+--- a/res/xml/power_usage_summary.xml
++++ b/res/xml/power_usage_summary.xml
+@@ -67,20 +67,23 @@
+             settings:controller="com.android.settings.fuelgauge.batterytip.BatteryManagerPreferenceController"
+             settings:keywords="@string/keywords_battery_adaptive_preferences" />
+ 
+-        <!-- Battery light -->
+-        <lineageos.preference.LineagePartsPreference
+-            android:key="battery_lights"
+-            settings:requiresConfig="@*lineageos.platform:integer/config_deviceLightCapabilities"
+-            settings:requiresConfigMask="64" />
++        <Preference
++            android:key="battery_info"
++            android:title="@string/battery_info"
++            android:fragment="com.android.settings.deviceinfo.batteryinfo.BatteryInfoFragment"
++            settings:keywords="@string/keywords_battery_info"/>
++
++        <Preference
++            android:fragment="com.android.settings.fuelgauge.BackgroundAppManagerFragment"
++            android:key="background_app_manager"
++            android:title="@string/background_app_manager_title"
++            android:summary="@string/background_app_manager_summary"
++            settings:keywords="@string/keywords_background_app_manager" />
++
+     </com.android.settingslib.widget.UntitledPreferenceCategory>
+ 
+     <com.android.settingslib.widget.UntitledPreferenceCategory
+         android:key="charging_category">
+-        <!-- Charging control -->
+-        <lineageos.preference.LineagePartsPreference
+-            android:key="charging_control"
+-            settings:requiresService="lineagehealth" />
+-
+         <!-- Charging speed -->
+         <ListPreference
+             android:entries="@*lineageos.platform:array/charging_speed_entries"
+@@ -101,12 +104,6 @@
+             settings:controller="com.android.settings.display.BatteryPercentagePreferenceController" />
+     </com.android.settingslib.widget.UntitledPreferenceCategory>
+ 
+-    <Preference
+-        android:key="battery_info"
+-        android:title="@string/battery_info"
+-        android:fragment="com.android.settings.deviceinfo.batteryinfo.BatteryInfoFragment"
+-        settings:keywords="@string/keywords_battery_info"/>
+-
+     <com.android.settingslib.widget.FooterPreference
+         android:key="power_usage_footer"
+         android:title="@string/battery_footer_summary"
+diff --git a/src/com/android/settings/fuelgauge/BackgroundAppManagerFragment.kt b/src/com/android/settings/fuelgauge/BackgroundAppManagerFragment.kt
+new file mode 100644
+index 00000000000..857874f2142
+--- /dev/null
++++ b/src/com/android/settings/fuelgauge/BackgroundAppManagerFragment.kt
+@@ -0,0 +1,523 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settings.fuelgauge
++
++import android.app.AlertDialog
++import android.app.settings.SettingsEnums
++import android.content.Context
++import android.content.Intent
++import android.content.SharedPreferences
++import android.content.pm.ApplicationInfo
++import android.content.pm.PackageManager
++import android.graphics.drawable.Drawable
++import android.os.Bundle
++import android.util.Log
++import androidx.preference.Preference
++import androidx.preference.PreferenceCategory
++import androidx.preference.SwitchPreferenceCompat
++import com.android.settings.R
++import com.android.settings.SettingsPreferenceFragment
++import com.android.settingslib.fuelgauge.PowerAllowlistBackend
++import com.android.settingslib.utils.ThreadUtils
++import java.text.Collator
++import java.util.concurrent.Executors
++
++/**
++ * Lets the user control which installed applications are allowed to run in the background.
++ *
++ * The master switch applies one policy to every listed application. When it is on, each
++ * application keeps its own state; when it is off, all applications are restricted. The
++ * per-application state is persisted so it can be restored when the master switch is turned
++ * back on.
++ *
++ * Each application has three possible states: Allowed (unrestricted), Optimised (the platform
++ * default) and Restricted. The switch is on for Allowed and Optimised; tapping the row opens
++ * the three-state picker.
++ */
++class BackgroundAppManagerFragment : SettingsPreferenceFragment() {
++    private lateinit var masterPreference: SwitchPreferenceCompat
++    private lateinit var sortPreference: androidx.preference.ListPreference
++    private lateinit var showSystemPreference: SwitchPreferenceCompat
++    private lateinit var applicationsCategory: PreferenceCategory
++    private lateinit var preferences: SharedPreferences
++    private lateinit var batteryUtils: BatteryUtils
++
++    private val appOpsExecutor = Executors.newSingleThreadExecutor()
++    private val applicationPreferences = LinkedHashMap<String, BackgroundAppSwitchPreference>()
++    private val applicationEntries = ArrayList<ApplicationEntry>()
++    private var batteryUsagePercentMap: Map<String, Double> = emptyMap()
++    private var currentSortOrder = "alpha"
++    private var loadGeneration = 0
++
++    private data class ApplicationEntry(
++        val packageName: String,
++        val uid: Int,
++        val label: String,
++        val icon: Drawable?,
++        var mode: Int,
++    )
++
++    override fun getPreferenceScreenResId() = R.xml.background_app_manager
++
++    override fun getMetricsCategory() = SettingsEnums.FUELGAUGE_INACTIVE_APPS
++
++    override fun onCreate(savedInstanceState: Bundle?) {
++        super.onCreate(savedInstanceState)
++        activity?.setTitle(R.string.background_app_manager_title)
++    }
++
++    override fun onDestroy() {
++        appOpsExecutor.shutdownNow()
++        super.onDestroy()
++    }
++
++    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
++        super.onCreatePreferences(savedInstanceState, rootKey)
++
++        preferences = requireContext().getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
++        batteryUtils = BatteryUtils.getInstance(requireContext())
++
++        masterPreference = requireNotNull(findPreference<SwitchPreferenceCompat>(KEY_MASTER))
++        sortPreference = requireNotNull(findPreference(KEY_SORT_ORDER))
++        applicationsCategory = requireNotNull(findPreference<PreferenceCategory>(KEY_APPLICATIONS))
++        applicationsCategory.isOrderingAsAdded = true
++
++        val masterEnabled = preferences.getBoolean(KEY_MASTER_ENABLED, true)
++        masterPreference.isChecked = masterEnabled
++        updateMasterSummary(masterEnabled)
++        masterPreference.setOnPreferenceChangeListener { _, newValue ->
++            onMasterChanged(newValue as Boolean)
++            true
++        }
++
++        currentSortOrder = preferences.getString(KEY_SORT_ORDER, "alpha") ?: "alpha"
++        sortPreference.value = currentSortOrder
++        updateSortSummary(currentSortOrder)
++        sortPreference.setOnPreferenceChangeListener { _, newValue ->
++            onSortOrderChanged(newValue as String)
++            true
++        }
++
++        showSystemPreference = requireNotNull(findPreference(KEY_SHOW_SYSTEM))
++        showSystemPreference.isChecked = preferences.getBoolean(KEY_SHOW_SYSTEM, false)
++        showSystemPreference.setOnPreferenceChangeListener { _, newValue ->
++            val includeSystemApps = newValue as Boolean
++            preferences.edit().putBoolean(KEY_SHOW_SYSTEM, includeSystemApps).apply()
++            loadApplications(includeSystemApps)
++            true
++        }
++
++        loadApplications()
++    }
++
++    private fun loadApplications(includeSystemApps: Boolean = showSystemPreference.isChecked) {
++        val appContext = requireContext().applicationContext
++        // Discard results from an older request if the switch is toggled again while the
++        // package list is still being loaded.
++        val generation = ++loadGeneration
++        ThreadUtils.postOnBackgroundThread {
++            val entries = queryApplications(appContext, includeSystemApps)
++            // Load battery usage stats before sorting so the usage order is correct.
++            val usageMap = queryBatteryUsage(appContext, entries.map { it.packageName }.toSet())
++            val sortedEntries = sortEntries(entries, usageMap)
++            ThreadUtils.postOnMainThread {
++                if (isAdded && generation == loadGeneration) {
++                    batteryUsagePercentMap = usageMap
++                    populateApplications(sortedEntries)
++                }
++            }
++        }
++    }
++
++    private fun queryApplications(context: Context, includeSystemApps: Boolean): List<ApplicationEntry> {
++        val packageManager = context.packageManager
++        val packageNames = LinkedHashSet<String>()
++
++        if (includeSystemApps) {
++            packageManager.getInstalledApplications(PackageManager.MATCH_ALL).forEach { appInfo ->
++                if (appInfo.enabled) {
++                    packageNames.add(appInfo.packageName)
++                }
++            }
++        } else {
++            val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
++            packageManager.queryIntentActivities(launcherIntent, 0).forEach { resolveInfo ->
++                val appInfo = resolveInfo.activityInfo?.applicationInfo ?: return@forEach
++                if (appInfo.enabled) {
++                    packageNames.add(appInfo.packageName)
++                }
++            }
++
++            // Include user-installed apps that do not expose a launcher activity.
++            packageManager.getInstalledApplications(PackageManager.MATCH_ALL).forEach { appInfo ->
++                if (appInfo.enabled && (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0) {
++                    packageNames.add(appInfo.packageName)
++                }
++            }
++        }
++
++        // Refresh the shared allowlist once before reading each app's mode. Re-reading it for
++        // every package would make opening this screen unnecessarily slow.
++        try {
++            PowerAllowlistBackend.getInstance(context).refreshList()
++        } catch (e: Exception) {
++            Log.w(TAG, "Failed to refresh the power allowlist", e)
++        }
++
++        val collator = Collator.getInstance()
++        val entries = packageNames
++            .asSequence()
++            .filter { it != context.packageName }
++            .mapNotNull { packageName ->
++                try {
++                    val appInfo = packageManager.getApplicationInfo(packageName, 0)
++                    if (!appInfo.enabled) {
++                        return@mapNotNull null
++                    }
++                    ApplicationEntry(
++                        packageName = packageName,
++                        uid = appInfo.uid,
++                        label = appInfo.loadLabel(packageManager).toString(),
++                        icon = appInfo.loadIcon(packageManager),
++                        mode = readApplicationMode(context, appInfo.uid, packageName),
++                    )
++                } catch (e: PackageManager.NameNotFoundException) {
++                    null
++                }
++            }
++            .sortedWith(Comparator { left, right -> collator.compare(left.label, right.label) })
++            .toList()
++
++        return entries
++    }
++
++    private fun readApplicationMode(context: Context, uid: Int, packageName: String): Int {
++        return try {
++            // queryApplications() refreshed the shared allowlist, so use its cached copy
++            // instead of re-reading the allowlist for every package.
++            BatteryOptimizeUtils(context, uid, packageName)
++                .getAppOptimizationMode(false /* refreshList */, true /* ignoreUnknownMode */)
++        } catch (e: Exception) {
++            Log.w(TAG, "Failed to read background mode for $packageName", e)
++            BatteryOptimizeUtils.MODE_OPTIMIZED
++        }
++    }
++
++    private fun queryBatteryUsage(context: Context, packageNames: Set<String>): Map<String, Double> {
++        val usageMap = mutableMapOf<String, Double>()
++        try {
++            val batteryUsageStats = com.android.settings.fuelgauge.batteryusage.DataProcessor
++                .getBatteryUsageStats(context)
++            val totalPower = batteryUsageStats.getConsumedPower()
++            if (totalPower > 0) {
++                for (consumer in batteryUsageStats.getUidBatteryConsumers()) {
++                    val uid = consumer.getUid()
++                    val pkg = batteryUtils.getPackageName(uid)
++                    if (pkg != null && packageNames.contains(pkg)) {
++                        val power = consumer.getConsumedPower()
++                        val percent = (power / totalPower) * 100
++                        usageMap[pkg] = percent
++                    }
++                }
++            }
++            batteryUsageStats.close()
++        } catch (e: Exception) {
++            Log.w(TAG, "Failed to query battery usage stats", e)
++        }
++        return usageMap
++    }
++
++    private fun sortEntries(
++        entries: List<ApplicationEntry>,
++        usageMap: Map<String, Double> = batteryUsagePercentMap,
++    ): List<ApplicationEntry> {
++        val collator = Collator.getInstance()
++        fun modeFirst(mode: Int) = entries.sortedWith(Comparator { left, right ->
++            val leftFirst = left.mode == mode
++            val rightFirst = right.mode == mode
++            when {
++                leftFirst && !rightFirst -> -1
++                !leftFirst && rightFirst -> 1
++                else -> collator.compare(left.label, right.label)
++            }
++        })
++
++        return when (currentSortOrder) {
++            "restricted" -> modeFirst(BatteryOptimizeUtils.MODE_RESTRICTED)
++            "optimised" -> modeFirst(BatteryOptimizeUtils.MODE_OPTIMIZED)
++            "allowed" -> modeFirst(BatteryOptimizeUtils.MODE_UNRESTRICTED)
++            "usage" -> entries.sortedWith(Comparator { left, right ->
++                val leftUsage = usageMap[left.packageName] ?: 0.0
++                val rightUsage = usageMap[right.packageName] ?: 0.0
++                rightUsage.compareTo(leftUsage)
++            })
++            else -> entries // alpha sort already applied in queryApplications
++        }
++    }
++
++    private fun onSortOrderChanged(newSortOrder: String) {
++        currentSortOrder = newSortOrder
++        preferences.edit().putString(KEY_SORT_ORDER, newSortOrder).apply()
++        updateSortSummary(newSortOrder)
++
++        // Re-populate with new sort order
++        val sortedEntries = sortEntries(applicationEntries)
++        applicationsCategory.removeAll()
++        applicationPreferences.clear()
++        for (entry in sortedEntries) {
++            val preference = createPreference(entry)
++            applicationsCategory.addPreference(preference)
++            applicationPreferences[entry.packageName] = preference
++        }
++    }
++
++    private fun createPreference(entry: ApplicationEntry): BackgroundAppSwitchPreference {
++        val preference = BackgroundAppSwitchPreference(getPrefContext()).apply {
++            key = entry.packageName
++            title = entry.label
++            icon = entry.icon
++            isPersistent = false
++            isEnabled = masterPreference.isChecked
++        }
++        preference.setOnPreferenceChangeListener { changedPreference, newValue ->
++            val allowed = newValue as Boolean
++            val mode =
++                if (allowed) {
++                    preferences.getInt(
++                        lastModeKey(entry.packageName),
++                        BatteryOptimizeUtils.MODE_OPTIMIZED,
++                    )
++                } else {
++                    BatteryOptimizeUtils.MODE_RESTRICTED
++                }
++            setApplicationMode(entry, changedPreference as BackgroundAppSwitchPreference, mode)
++            true
++        }
++        preference.onRowClickListener = {
++            if (preference.isEnabled) {
++                showOptimizationDialog(entry, preference)
++            }
++        }
++        // Update subtext with battery usage and background status
++        preference.setBatteryUsage(batteryUsagePercentMap[entry.packageName] ?: 0.0)
++        preference.setOptimizationMode(entry.mode)
++        return preference
++    }
++
++    private fun showOptimizationDialog(
++        entry: ApplicationEntry,
++        preference: BackgroundAppSwitchPreference,
++    ) {
++        val modes = intArrayOf(
++            BatteryOptimizeUtils.MODE_UNRESTRICTED,
++            BatteryOptimizeUtils.MODE_OPTIMIZED,
++            BatteryOptimizeUtils.MODE_RESTRICTED,
++        )
++        val labels = arrayOf(
++            getString(R.string.background_app_allowed_summary),
++            getString(R.string.background_app_optimised_summary),
++            getString(R.string.background_app_restricted_summary),
++        )
++        val checkedIndex = modes.indexOf(entry.mode).let { if (it >= 0) it else 1 }
++
++        AlertDialog.Builder(requireContext())
++            .setTitle(entry.label)
++            .setSingleChoiceItems(labels, checkedIndex) { dialog, which ->
++                setApplicationMode(entry, preference, modes[which])
++                dialog.dismiss()
++            }
++            .setNegativeButton(android.R.string.cancel, null)
++            .show()
++    }
++
++    private fun populateApplications(entries: List<ApplicationEntry>) {
++        applicationsCategory.removeAll()
++        applicationPreferences.clear()
++        applicationEntries.clear()
++        applicationEntries.addAll(entries)
++
++        val masterEnabled = masterPreference.isChecked
++        for (entry in entries) {
++            val preference = createPreference(entry)
++            applicationsCategory.addPreference(preference)
++            applicationPreferences[entry.packageName] = preference
++        }
++
++        if (entries.isEmpty()) {
++            applicationsCategory.addPreference(
++                Preference(getPrefContext()).apply {
++                    title = getString(R.string.background_app_manager_empty)
++                    isSelectable = false
++                }
++            )
++        }
++
++        if (!masterEnabled) {
++            for (entry in entries) {
++                entry.mode = BatteryOptimizeUtils.MODE_RESTRICTED
++            }
++            for (preference in applicationPreferences.values) {
++                preference.isEnabled = false
++                preference.setOptimizationMode(BatteryOptimizeUtils.MODE_RESTRICTED)
++            }
++            applyModes(entries, false)
++        }
++    }
++
++    private fun onMasterChanged(enabled: Boolean) {
++        preferences.edit().putBoolean(KEY_MASTER_ENABLED, enabled).apply()
++        updateMasterSummary(enabled)
++
++        if (!enabled) {
++            val editor = preferences.edit()
++            for (entry in applicationEntries) {
++                editor.putInt(modeKey(entry.packageName), entry.mode)
++                entry.mode = BatteryOptimizeUtils.MODE_RESTRICTED
++            }
++            editor.apply()
++
++            for (preference in applicationPreferences.values) {
++                preference.isEnabled = false
++                preference.setOptimizationMode(BatteryOptimizeUtils.MODE_RESTRICTED)
++            }
++        } else {
++            for (entry in applicationEntries) {
++                entry.mode =
++                    preferences.getInt(
++                        modeKey(entry.packageName),
++                        BatteryOptimizeUtils.MODE_OPTIMIZED,
++                    )
++                val preference = applicationPreferences[entry.packageName] ?: continue
++                preference.isEnabled = true
++                preference.setOptimizationMode(entry.mode)
++            }
++        }
++
++        applyModes(applicationEntries, enabled)
++    }
++
++    private fun setApplicationMode(
++        entry: ApplicationEntry,
++        preference: BackgroundAppSwitchPreference,
++        mode: Int,
++    ) {
++        if (entry.mode != mode) {
++            entry.mode = mode
++            if (mode != BatteryOptimizeUtils.MODE_RESTRICTED) {
++                preferences.edit().putInt(lastModeKey(entry.packageName), mode).apply()
++            }
++        }
++        preference.setOptimizationMode(mode)
++
++        val appContext = requireContext().applicationContext
++        appOpsExecutor.execute {
++            try {
++                BatteryOptimizeUtils(appContext, entry.uid, entry.packageName).setAppUsageState(
++                    mode,
++                    BatteryOptimizeHistoricalLogEntry.Action.SETTINGS_API_APPLY,
++                )
++            } catch (e: Exception) {
++                Log.w(TAG, "Failed to update background mode for ${entry.packageName}", e)
++            }
++
++            val actualMode = try {
++                BatteryOptimizeUtils(appContext, entry.uid, entry.packageName)
++                    .getAppOptimizationMode()
++            } catch (e: Exception) {
++                Log.w(TAG, "Failed to read background mode for ${entry.packageName}", e)
++                mode
++            }
++            ThreadUtils.postOnMainThread {
++                if (isAdded && entry.mode == mode) {
++                    entry.mode = actualMode
++                    preference.setOptimizationMode(actualMode)
++                }
++            }
++        }
++    }
++
++    private fun applyModes(entries: List<ApplicationEntry>, enabled: Boolean) {
++        if (entries.isEmpty()) {
++            return
++        }
++
++        // Capture the requested modes before leaving the main thread so a later UI change
++        // cannot alter the work that is about to run.
++        val requestedModes = entries.associate {
++            it.packageName to
++                if (enabled) it.mode else BatteryOptimizeUtils.MODE_RESTRICTED
++        }
++        masterPreference.isEnabled = false
++        val appContext = requireContext().applicationContext
++        appOpsExecutor.execute {
++            for (entry in entries) {
++                if (Thread.currentThread().isInterrupted) {
++                    break
++                }
++                try {
++                    BatteryOptimizeUtils(appContext, entry.uid, entry.packageName)
++                        .setAppUsageState(
++                            requestedModes.getValue(entry.packageName),
++                            BatteryOptimizeHistoricalLogEntry.Action.SETTINGS_API_APPLY,
++                        )
++                } catch (e: Exception) {
++                    Log.w(TAG, "Failed to update background mode for ${entry.packageName}", e)
++                }
++            }
++            ThreadUtils.postOnMainThread {
++                if (isAdded) {
++                    masterPreference.isEnabled = true
++                }
++            }
++        }
++    }
++
++    private fun updateMasterSummary(enabled: Boolean) {
++        masterPreference.summary =
++            getString(
++                if (enabled) {
++                    R.string.background_apps_master_summary
++                } else {
++                    R.string.background_apps_master_summary_off
++                }
++            )
++    }
++
++    private fun updateSortSummary(sortOrder: String) {
++        val index = sortPreference.findIndexOfValue(sortOrder)
++        sortPreference.summary =
++            if (index >= 0) {
++                sortPreference.entries[index]
++            } else {
++                getString(R.string.background_app_sort_summary)
++            }
++    }
++
++    private fun modeKey(packageName: String) = "app_mode_$packageName"
++
++    private fun lastModeKey(packageName: String) = "app_last_mode_$packageName"
++
++    companion object {
++        private const val TAG = "BackgroundAppManager"
++        private const val PREFERENCES_NAME = "background_app_manager"
++        private const val KEY_MASTER = "background_apps_master"
++        private const val KEY_APPLICATIONS = "background_apps_category"
++        private const val KEY_SORT_ORDER = "background_app_sort_order"
++        private const val KEY_SHOW_SYSTEM = "show_system_apps"
++        private const val KEY_MASTER_ENABLED = "master_enabled"
++    }
++}
+diff --git a/src/com/android/settings/fuelgauge/BackgroundAppSwitchPreference.kt b/src/com/android/settings/fuelgauge/BackgroundAppSwitchPreference.kt
+new file mode 100644
+index 00000000000..f0386fd7e06
+--- /dev/null
++++ b/src/com/android/settings/fuelgauge/BackgroundAppSwitchPreference.kt
+@@ -0,0 +1,77 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package com.android.settings.fuelgauge
++
++import android.content.Context
++import android.util.AttributeSet
++import androidx.preference.SwitchPreferenceCompat
++import com.android.settings.R
++
++/**
++ * Switch preference for Background App Manager that shows background status and battery usage
++ * in the summary line below the app name.
++ *
++ * The switch is on for both Allowed and Optimised apps. Tapping the row opens the three-state
++ * picker instead of toggling the switch, so the user can choose the exact background mode.
++ */
++class BackgroundAppSwitchPreference @JvmOverloads constructor(
++    context: Context,
++    attrs: AttributeSet? = null,
++    defStyleAttr: Int = androidx.preference.R.attr.switchPreferenceCompatStyle,
++) : SwitchPreferenceCompat(context, attrs, defStyleAttr) {
++
++    private var batteryUsagePercent: Double = 0.0
++    private var optimizationMode: Int = BatteryOptimizeUtils.MODE_OPTIMIZED
++
++    /** Called when the row (not the switch) is tapped. */
++    var onRowClickListener: (() -> Unit)? = null
++
++    fun setBatteryUsage(percent: Double) {
++        batteryUsagePercent = percent
++        updateSummary()
++    }
++
++    fun setOptimizationMode(mode: Int) {
++        optimizationMode = mode
++        isChecked = mode != BatteryOptimizeUtils.MODE_RESTRICTED
++        updateSummary()
++    }
++
++    override fun onClick() {
++        val listener = onRowClickListener
++        if (listener != null) {
++            listener.invoke()
++        } else {
++            super.onClick()
++        }
++    }
++
++    private fun updateSummary() {
++        summary = context.getString(
++            R.string.background_app_subtext_format,
++            batteryUsagePercent,
++            context.getString(
++                when (optimizationMode) {
++                    BatteryOptimizeUtils.MODE_UNRESTRICTED ->
++                        R.string.background_app_allowed_summary
++                    BatteryOptimizeUtils.MODE_RESTRICTED ->
++                        R.string.background_app_restricted_summary
++                    else -> R.string.background_app_optimised_summary
++                }
++            ),
++        )
++    }
++}

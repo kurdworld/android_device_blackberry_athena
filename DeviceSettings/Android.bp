@@ -10,5 +10,7 @@ android_app {
         "androidx.preference_preference",
         "com.google.android.material_material",
         "androidx.core_core",
+        // LineageSettings lives in the Lineage platform SDK.
+        "org.lineageos.platform.internal",
     ],
 }

@@ -1,0 +1,160 @@
+diff --git a/packages/SettingsLib/SliderPreference/res/layout/settingslib_expressive_layout_slider.xml b/packages/SettingsLib/SliderPreference/res/layout/settingslib_expressive_layout_slider.xml
+index 21d608f273ba..569c9f41f410 100644
+--- a/packages/SettingsLib/SliderPreference/res/layout/settingslib_expressive_layout_slider.xml
++++ b/packages/SettingsLib/SliderPreference/res/layout/settingslib_expressive_layout_slider.xml
+@@ -37,7 +37,7 @@
+             android:background="?android:attr/selectableItemBackgroundBorderless"
+             android:adjustViewBounds="true"
+             android:focusable="false"
+-            android:tint="?android:attr/colorControlNormal"
++            android:tint="?android:attr/colorAccent"
+             android:tintMode="src_in" />
+     </FrameLayout>
+ 
+@@ -65,7 +65,7 @@
+             android:background="?android:attr/selectableItemBackgroundBorderless"
+             android:adjustViewBounds="true"
+             android:focusable="false"
+-            android:tint="?android:attr/colorControlNormal"
++            android:tint="?android:attr/colorAccent"
+             android:tintMode="src_in" />
+     </FrameLayout>
+ </LinearLayout>
+diff --git a/packages/SettingsLib/SliderPreference/res/layout/settingslib_expressive_preference_slider.xml b/packages/SettingsLib/SliderPreference/res/layout/settingslib_expressive_preference_slider.xml
+index 6f402bd276e9..12590dfa29b2 100644
+--- a/packages/SettingsLib/SliderPreference/res/layout/settingslib_expressive_preference_slider.xml
++++ b/packages/SettingsLib/SliderPreference/res/layout/settingslib_expressive_preference_slider.xml
+@@ -33,7 +33,7 @@
+         android:layout_width="0dp"
+         android:layout_height="wrap_content"
+         android:layout_weight="1"
+-        android:paddingVertical="@dimen/settingslib_expressive_space_small1">
++        android:paddingVertical="@dimen/settingslib_expressive_space_extrasmall2">
+ 
+         <TextView
+             android:id="@android:id/title"
+@@ -58,42 +58,46 @@
+             android:textColor="?android:attr/textColorSecondary"
+             android:maxLines="10"/>
+ 
+-        <include
+-            layout="@layout/settingslib_expressive_layout_slider"
+-            android:id="@+id/slider_frame"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:layout_alignStart="@android:id/summary"
+-            android:layout_below="@android:id/summary" />
+-
+         <LinearLayout
+             android:id="@+id/label_frame"
+             android:layout_width="match_parent"
+             android:layout_height="wrap_content"
+-            android:layout_below="@id/slider_frame"
+-            android:orientation="horizontal"
+-            android:visibility="gone">
++            android:layout_alignStart="@android:id/summary"
++            android:layout_below="@android:id/summary"
++            android:baselineAligned="false"
++            android:gravity="center_vertical"
++            android:orientation="horizontal">
+ 
+             <TextView
+                 android:id="@android:id/text1"
+-                android:layout_width="0dp"
++                android:layout_width="wrap_content"
+                 android:layout_height="wrap_content"
+-                android:layout_gravity="start|top"
+-                android:textAppearance="?android:attr/textAppearanceSmall"
+-                android:textColor="?android:attr/textColorSecondary"
++                android:layout_gravity="center_vertical"
++                android:maxLines="1"
++                android:paddingEnd="8dp"
+                 android:textAlignment="viewStart"
++                android:textAppearance="?android:attr/textAppearanceSmall"
++                android:textColor="?android:attr/textColorSecondary"/>
++
++            <include
++                layout="@layout/settingslib_expressive_layout_slider"
++                android:id="@+id/slider_frame"
++                android:layout_width="0dp"
++                android:layout_height="wrap_content"
+                 android:layout_weight="1"/>
+ 
+             <TextView
+                 android:id="@android:id/text2"
+-                android:layout_width="0dp"
++                android:layout_width="wrap_content"
+                 android:layout_height="wrap_content"
+-                android:layout_gravity="end|top"
+-                android:textAppearance="?android:attr/textAppearanceSmall"
+-                android:textColor="?android:attr/textColorSecondary"
++                android:layout_gravity="center_vertical"
++                android:maxLines="1"
++                android:paddingStart="8dp"
+                 android:textAlignment="viewEnd"
+-                android:layout_weight="1"/>
++                android:textAppearance="?android:attr/textAppearanceSmall"
++                android:textColor="?android:attr/textColorSecondary"/>
++
+         </LinearLayout>
+ 
+     </RelativeLayout>
+-</LinearLayout>
+\ No newline at end of file
++</LinearLayout>
+diff --git a/packages/SettingsLib/SliderPreference/res/values/dimens_expressive.xml b/packages/SettingsLib/SliderPreference/res/values/dimens_expressive.xml
+index 3a9350dc7de2..444e4ba2bbd8 100644
+--- a/packages/SettingsLib/SliderPreference/res/values/dimens_expressive.xml
++++ b/packages/SettingsLib/SliderPreference/res/values/dimens_expressive.xml
+@@ -15,11 +15,11 @@
+   limitations under the License.
+   -->
+ <resources>
+-    <dimen name="settingslib_expressive_slider_track_height">@dimen/settingslib_expressive_space_small1</dimen>
++    <dimen name="settingslib_expressive_slider_track_height">@dimen/settingslib_expressive_space_extrasmall6</dimen>
+     <dimen name="settingslib_expressive_slider_track_inside_corner_size">@dimen/settingslib_expressive_space_extrasmall1</dimen>
+     <dimen name="settingslib_expressive_slider_track_stop_indicator_size">@dimen/settingslib_expressive_space_extrasmall2</dimen>
+     <dimen name="settingslib_expressive_slider_thumb_width">@dimen/settingslib_expressive_space_extrasmall2</dimen>
+-    <dimen name="settingslib_expressive_slider_thumb_height">44dp</dimen>
++    <dimen name="settingslib_expressive_slider_thumb_height">@dimen/settingslib_expressive_space_medium1</dimen>
+     <dimen name="settingslib_expressive_slider_thumb_elevation">@dimen/settingslib_expressive_space_none</dimen>
+     <dimen name="settingslib_expressive_slider_thumb_stroke_width">@dimen/settingslib_expressive_space_none</dimen>
+     <dimen name="settingslib_expressive_slider_thumb_track_gap_size">@dimen/settingslib_expressive_space_extrasmall3</dimen>
+diff --git a/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderPreference.java b/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderPreference.java
+index d675bc5ce317..5944ea9dc30d 100644
+--- a/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderPreference.java
++++ b/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderPreference.java
+@@ -404,19 +404,23 @@ public class SliderPreference extends Preference {
+         }
+ 
+         TextView startText = (TextView) holder.findViewById(android.R.id.text1);
+-        if (mTextStartId > 0 && startText != null) {
+-            startText.setText(mTextStartId);
++        if (startText != null) {
++            if (mTextStartId > 0) {
++                startText.setText(mTextStartId);
++                startText.setVisibility(View.VISIBLE);
++            } else {
++                startText.setVisibility(View.GONE);
++            }
+         }
+ 
+         TextView endText = (TextView) holder.findViewById(android.R.id.text2);
+-        if (mTextEndId > 0 && endText != null) {
+-            endText.setText(mTextEndId);
+-        }
+-
+-        View labelFrame = holder.findViewById(R.id.label_frame);
+-        if (labelFrame != null) {
+-            boolean isValidTextResIdExist = mTextStartId > 0 || mTextEndId > 0;
+-            labelFrame.setVisibility(isValidTextResIdExist ? View.VISIBLE : View.GONE);
++        if (endText != null) {
++            if (mTextEndId > 0) {
++                endText.setText(mTextEndId);
++                endText.setVisibility(View.VISIBLE);
++            } else {
++                endText.setVisibility(View.GONE);
++            }
+         }
+ 
+         ImageView iconStartView = (ImageView) holder.findViewById(R.id.icon_start);

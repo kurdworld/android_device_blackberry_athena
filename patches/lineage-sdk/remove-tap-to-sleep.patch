@@ -1,0 +1,17 @@
+diff --git a/lineage/res/res/values/config.xml b/lineage/res/res/values/config.xml
+index 713981b8..a8ce3302 100644
+--- a/lineage/res/res/values/config.xml
++++ b/lineage/res/res/values/config.xml
+@@ -11,9 +11,9 @@
+     <integer name="config_proximityCheckTimeout">250</integer>
+     <bool name="config_proximityCheckOnWakeEnabledByDefault">false</bool>
+ 
+-    <!-- Default values for status bar DT2S gesture -->
+-    <bool name="config_dt2sGestureAvailable">true</bool>
+-    <bool name="config_dt2sGestureEnabledByDefault">true</bool>
++    <!-- The KEY2 does not use a status bar double-tap-to-sleep gesture -->
++    <bool name="config_dt2sGestureAvailable">false</bool>
++    <bool name="config_dt2sGestureEnabledByDefault">false</bool>
+ 
+     <!-- Default values for LiveDisplay -->
+     <bool name="config_enableLiveDisplay">true</bool>

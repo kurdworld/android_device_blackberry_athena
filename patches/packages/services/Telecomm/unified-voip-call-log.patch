@@ -1,0 +1,356 @@
+diff --git a/src/com/android/server/telecom/Call.java b/src/com/android/server/telecom/Call.java
+index 9ac430201..abd091000 100644
+--- a/src/com/android/server/telecom/Call.java
++++ b/src/com/android/server/telecom/Call.java
+@@ -2207,14 +2207,28 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
+      */
+     public boolean isLoggedSelfManaged() {
+         // This behavior should be deprecated once the integrated call logs flag has rolled out.
+-        if (!processShouldLogVoipCall() || mFlags.integratedCallLogs()) {
++        if (!processShouldLogVoipCall()) {
+             return false;
+         }
+ 
+         PhoneAccount phoneAccount = mCallsManager.getPhoneAccountRegistrar()
+                 .getPhoneAccountUnchecked(getTargetPhoneAccount());
+-        return phoneAccount.getExtras() != null && phoneAccount.getExtras().getBoolean(
+-                PhoneAccount.EXTRA_LOG_SELF_MANAGED_CALLS, false);
++        if (phoneAccount != null && phoneAccount.getExtras() != null
++                && phoneAccount.getExtras().getBoolean(
++                        PhoneAccount.EXTRA_LOG_SELF_MANAGED_CALLS, false)) {
++            return true;
++        }
++
++        // The app opted out of legacy self-managed call logging. Honor the user's per-app
++        // call log integration preference instead; this lets apps like WhatsApp (which set
++        // EXTRA_LOG_SELF_MANAGED_CALLS=false) appear in the system call log when the user has
++        // enabled them in Settings > Calling accounts > Third-party apps.
++        if (!mFlags.integratedCallLogs()
++                || !android.telecom.flags.Flags.integratedCallLogsStage2()) {
++            return false;
++        }
++        return mCallsManager.isCallLogPrefEnabledForPackage(getAssociatedUser(),
++                getTargetPhoneAccount().getComponentName().getPackageName());
+     }
+ 
+     /**
+@@ -2261,7 +2275,11 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
+         PhoneAccount phoneAccount = mCallsManager.getPhoneAccountRegistrar()
+                 .getPhoneAccountUnchecked(getTargetPhoneAccount());
+ 
+-        if (phoneAccount == null) {
++        // Self-managed/transactional VoIP apps (for example WhatsApp) do not always keep a
++        // PhoneAccount registered while a call is active. The target PhoneAccountHandle still
++        // identifies the app, so allow logging in that case instead of dropping the call from the
++        // system call log entirely.
++        if (phoneAccount == null && !isSelfManaged() && !isTransactionalCall()) {
+             return false;
+         }
+ 
+diff --git a/src/com/android/server/telecom/CallLogIntegrationAdapterImpl.java b/src/com/android/server/telecom/CallLogIntegrationAdapterImpl.java
+index 421d0e407..6caef5e75 100644
+--- a/src/com/android/server/telecom/CallLogIntegrationAdapterImpl.java
++++ b/src/com/android/server/telecom/CallLogIntegrationAdapterImpl.java
+@@ -29,6 +29,8 @@ import android.os.UserHandle;
+ import android.os.UserManager;
+ import android.provider.CallLog;
+ import android.telecom.Log;
++import android.telecom.PhoneAccount;
++import android.telecom.PhoneAccountHandle;
+ import android.telecom.TelecomManager;
+ import android.text.TextUtils;
+ 
+@@ -66,6 +68,7 @@ public class CallLogIntegrationAdapterImpl implements CallLogIntegrationAdapter
+     private static final AtomicBoolean sForceSharedPrefLoading = new AtomicBoolean(true);
+ 
+     private final Context mContext;
++    private final PhoneAccountRegistrar mPhoneAccountRegistrar;
+     // Store the enabled state for each supported VoIP package per user. This is used keeping track
+     // of updates in the shared preferences for each user.
+     private final Map<UserHandle, Map<String, Boolean>> mEnabledPackageStates = new HashMap<>();
+@@ -176,7 +179,13 @@ public class CallLogIntegrationAdapterImpl implements CallLogIntegrationAdapter
+     }
+ 
+     public CallLogIntegrationAdapterImpl(Context context, FeatureFlags featureFlags) {
++        this(context, null, featureFlags);
++    }
++
++    public CallLogIntegrationAdapterImpl(Context context,
++            PhoneAccountRegistrar phoneAccountRegistrar, FeatureFlags featureFlags) {
+         mContext = context;
++        mPhoneAccountRegistrar = phoneAccountRegistrar;
+         mFeatureFlags = featureFlags;
+         registerPackageChangeReceiver();
+         initCallLogPreferencesForRunningUsers();
+@@ -351,7 +360,7 @@ public class CallLogIntegrationAdapterImpl implements CallLogIntegrationAdapter
+         boolean performedQuery = false;
+         Log.i(TAG, "Getting supported VoIP packages for user %s", userHandle);
+         if (!mSupportedPackages.containsKey(userHandle) || shouldUpdate) {
+-            mSupportedPackages.put(userHandle, querySupportedPackages(userContext));
++            mSupportedPackages.put(userHandle, querySupportedPackages(userContext, userHandle));
+             performedQuery = true;
+         }
+         Set<String> supportedPackages = mSupportedPackages.get(userHandle);
+@@ -392,6 +401,25 @@ public class CallLogIntegrationAdapterImpl implements CallLogIntegrationAdapter
+                 .collect(Collectors.toSet());
+     }
+ 
++    private Set<String> querySupportedPackages(Context userContext, UserHandle userHandle) {
++        Set<String> supportedPackages = querySupportedPackages(userContext);
++
++        // Also include every self-managed VoIP account, even if the app does not declare the
++        // ACTION_CALL_BACK intent or use transactional calling. This makes all VoIP apps appear
++        // in the system call log by default; the user can still disable an app in Settings.
++        if (mPhoneAccountRegistrar != null) {
++            for (PhoneAccountHandle handle :
++                    mPhoneAccountRegistrar.getSelfManagedPhoneAccounts(userHandle)) {
++                PhoneAccount account = mPhoneAccountRegistrar.getPhoneAccountUnchecked(handle);
++                if (account != null
++                        && account.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)) {
++                    supportedPackages.add(handle.getComponentName().getPackageName());
++                }
++            }
++        }
++        return supportedPackages;
++    }
++
+     /**
+      * Loads the map from the shared preferences if the key exists for the user. Otherwise, a new
+      * {key, value} pair is inserted.
+diff --git a/src/com/android/server/telecom/CallLogManager.java b/src/com/android/server/telecom/CallLogManager.java
+index c06ebee0b..5efc5423e 100644
+--- a/src/com/android/server/telecom/CallLogManager.java
++++ b/src/com/android/server/telecom/CallLogManager.java
+@@ -171,13 +171,18 @@ public final class CallLogManager extends CallsManagerListenerBase {
+                 type = Calls.ANSWERED_EXTERNALLY_TYPE;
+             } else if (disconnectCause == DisconnectCause.REJECTED) {
+                 type = Calls.REJECTED_TYPE;
++            } else if (!call.isManaged() && call.getConnectTimeMillis() == 0) {
++                // A self-managed/transactional (VoIP) call which never connected was not
++                // answered.  VoIP apps often report a generic disconnect cause instead of
++                // MISSED, so classify it as missed here for the unified call log.
++                type = Calls.MISSED_TYPE;
+             } else {
+                 type = Calls.INCOMING_TYPE;
+             }
+ 
+-            // Always show the notification for managed calls. For self-managed calls, it is up to
+-            // the app to show the notification, so suppress the notification when logging the call.
+-            boolean showNotification = call.isManaged();
++            // Show the missed-call notification for self-managed calls that are integrated into
++            // the system call log too, so VoIP missed calls badge the Phone app like SIM calls.
++            boolean showNotification = call.isManaged() || shouldLogVoipCall(call);
+             logCall(call, type, showNotification, null /*result*/);
+         }
+     }
+@@ -247,6 +252,12 @@ public final class CallLogManager extends CallsManagerListenerBase {
+                     && DisconnectCause.REASON_EMULATING_SINGLE_CALL.equals(cause.getReason())) {
+                 return false;
+             }
++            // A self-managed VoIP call which was never answered is a missed call, even when the
++            // app reports the disconnect as canceled. Without this, WhatsApp and similar apps lose
++            // unanswered incoming calls from the system call log entirely.
++            if (!call.isManaged() && call.isIncoming() && call.getConnectTimeMillis() == 0) {
++                return true;
++            }
+             // Explicitly canceled
+             // Conference children connections only have CAPABILITY_DISCONNECT_FROM_CONFERENCE.
+             // Log them when they are disconnected from conference.
+@@ -443,7 +454,9 @@ public final class CallLogManager extends CallsManagerListenerBase {
+         paramBuilder.setPostDialDigits(call.getPostDialDigits());
+         paramBuilder.setPresentation(call.getHandlePresentation());
+         paramBuilder.setCallType(callLogType);
+-        paramBuilder.setIsRead(!call.isManaged());
++        // Match managed calls: insert rows unread so the dialer can mark them read once viewed.
++        // Self-managed calls were previously inserted already read, hiding new missed VoIP calls.
++        paramBuilder.setIsRead(false);
+         paramBuilder.setMissedReason(call.getMissedReason());
+         if (mFeatureFlags.businessCallComposer() && call.getExtras() != null) {
+             Bundle extras = call.getExtras();
+@@ -682,6 +695,16 @@ public final class CallLogManager extends CallsManagerListenerBase {
+         if (!PhoneNumberUtils.isUriNumber(handleString)) {
+             handleString = PhoneNumberUtils.stripSeparators(handleString);
+         }
++
++        // Self-managed VoIP apps (for example WhatsApp) often log an international number without
++        // the leading '+'. Restore it for VoIP calls so the call log can match contacts and route
++        // callbacks consistently, while leaving national numbers unchanged.
++        if (!call.isManaged()
++                && !TextUtils.isEmpty(handleString)
++                && !handleString.startsWith("+")
++                && PhoneNumberUtils.isGlobalPhoneNumber("+" + handleString)) {
++            handleString = "+" + handleString;
++        }
+         return handleString;
+     }
+ 
+diff --git a/src/com/android/server/telecom/CallsManager.java b/src/com/android/server/telecom/CallsManager.java
+index 160ee06f9..8a4e58ab5 100644
+--- a/src/com/android/server/telecom/CallsManager.java
++++ b/src/com/android/server/telecom/CallsManager.java
+@@ -968,7 +968,8 @@ public class CallsManager extends Call.ListenerBase
+             mListeners.add(mLowBatteryAlertListener);
+         }
+ 
+-        mCallLogIntegrationAdapter = new CallLogIntegrationAdapterImpl(mContext, mFeatureFlags);
++        mCallLogIntegrationAdapter = new CallLogIntegrationAdapterImpl(mContext,
++                mPhoneAccountRegistrar, mFeatureFlags);
+     }
+ 
+     public CrsAudioController getCrsAudioController() {
+@@ -1759,7 +1760,8 @@ public class CallsManager extends Call.ListenerBase
+         // be overridden when the actual connection is returned in startCreateConnection, however
+         // doing this now ensures the logs and any other logic will treat this call as self-managed
+         // from the moment it is created.
+-        boolean isSelfManaged = phoneAccount != null && phoneAccount.isSelfManaged();
++        boolean isSelfManaged = isSelfManagedAccount(phoneAccountHandle,
++                phoneAccountHandle.getUserHandle());
+         call.setIsSelfManaged(isSelfManaged);
+         // It's important to start tracking self-managed calls as soon as the Call object is
+         // initialized so NotificationManagerService is aware Telecom is setting up a call
+@@ -2134,7 +2136,7 @@ public class CallsManager extends Call.ListenerBase
+         PhoneAccount account =
+                 mPhoneAccountRegistrar.getPhoneAccount(requestedAccountHandle, initiatingUser);
+         Bundle phoneAccountExtra = account != null ? account.getExtras() : null;
+-        boolean isSelfManaged = account != null && account.isSelfManaged();
++        boolean isSelfManaged = isSelfManagedAccount(requestedAccountHandle, initiatingUser);
+ 
+         StringBuffer creationLogs = new StringBuffer();
+         creationLogs.append("requestedAcct:");
+@@ -3508,9 +3510,35 @@ public class CallsManager extends Call.ListenerBase
+      */
+     public boolean isSelfManaged(PhoneAccountHandle targetPhoneAccountHandle,
+             UserHandle initiatingUser) {
++        return isSelfManagedAccount(targetPhoneAccountHandle, initiatingUser);
++    }
++
++    /**
++     * Returns whether the target account should be treated as self-managed.
++     *
++     * <p>Some VoIP apps (for example WhatsApp) only register their {@link PhoneAccount} while a
++     * call is active.  Their call log entries and call intents still carry the account handle, so
++     * fall back to the per-app VoIP call log integration preference rather than treating the
++     * handle as an ordinary managed account (which would incorrectly fall back to the SIM).
++     */
++    private boolean isSelfManagedAccount(PhoneAccountHandle targetPhoneAccountHandle,
++            UserHandle initiatingUser) {
++        if (targetPhoneAccountHandle == null) {
++            return false;
++        }
+         PhoneAccount targetPhoneAccount = mPhoneAccountRegistrar.getPhoneAccount(
+                 targetPhoneAccountHandle, initiatingUser);
+-        return targetPhoneAccount != null && targetPhoneAccount.isSelfManaged();
++        if (targetPhoneAccount != null) {
++            return targetPhoneAccount.isSelfManaged();
++        }
++        UserHandle userHandle = initiatingUser != null
++                ? initiatingUser : targetPhoneAccountHandle.getUserHandle();
++        if (userHandle == null) {
++            userHandle = getCurrentUserHandle();
++        }
++        return mCallLogIntegrationAdapter != null
++                && isCallLogPrefEnabledForPackage(userHandle,
++                        targetPhoneAccountHandle.getComponentName().getPackageName());
+     }
+ 
+     public void onCallRedirectionComplete(Call call, Uri handle,
+diff --git a/src/com/android/server/telecom/NewOutgoingCallIntentBroadcaster.java b/src/com/android/server/telecom/NewOutgoingCallIntentBroadcaster.java
+index df61a177a..929b6606c 100644
+--- a/src/com/android/server/telecom/NewOutgoingCallIntentBroadcaster.java
++++ b/src/com/android/server/telecom/NewOutgoingCallIntentBroadcaster.java
+@@ -161,15 +161,10 @@ public class NewOutgoingCallIntentBroadcaster {
+ 
+         PhoneAccountHandle targetPhoneAccount = mIntent.getParcelableExtra(
+                 TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE);
+-        boolean isSelfManaged = false;
+-        if (targetPhoneAccount != null) {
+-            PhoneAccount phoneAccount =
+-                    mCallsManager.getPhoneAccountRegistrar().getPhoneAccountUnchecked(
+-                            targetPhoneAccount);
+-            if (phoneAccount != null) {
+-                isSelfManaged = phoneAccount.isSelfManaged();
+-            }
+-        }
++        UserHandle initiatingUser = mIntent.getParcelableExtra(
++                CallIntentProcessor.KEY_INITIATING_USER);
++        boolean isSelfManaged = mCallsManager.isSelfManaged(targetPhoneAccount,
++                initiatingUser);
+ 
+         result.number = "";
+         result.callingAddress = handle;
+diff --git a/src/com/android/server/telecom/TelecomServiceImpl.java b/src/com/android/server/telecom/TelecomServiceImpl.java
+index 832f2ab65..a7c23be1c 100644
+--- a/src/com/android/server/telecom/TelecomServiceImpl.java
++++ b/src/com/android/server/telecom/TelecomServiceImpl.java
+@@ -4402,7 +4402,23 @@ public class TelecomServiceImpl {
+         // Check if the package supports the callback
+         List<ResolveInfo> resolveInfoList = packageManager.queryIntentActivities(checkIntent,
+                 PackageManager.MATCH_ALL);
+-        return !resolveInfoList.isEmpty();
++        if (!resolveInfoList.isEmpty()) {
++            return true;
++        }
++
++        // Self-managed VoIP apps can be called back through their PhoneAccountHandle even if they
++        // do not declare ACTION_CALL_BACK. Include every self-managed account so all VoIP apps can
++        // be managed in the call-log integration settings.
++        for (PhoneAccountHandle handle :
++                mPhoneAccountRegistrar.getSelfManagedPhoneAccounts(userHandle)) {
++            PhoneAccount account = mPhoneAccountRegistrar.getPhoneAccountUnchecked(handle);
++            if (account != null
++                    && account.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)
++                    && handle.getComponentName().getPackageName().equals(packageName)) {
++                return true;
++            }
++        }
++        return false;
+     }
+ 
+     public interface SubscriptionManagerAdapter {
+diff --git a/src/com/android/server/telecom/components/UserCallIntentProcessor.java b/src/com/android/server/telecom/components/UserCallIntentProcessor.java
+index 60c76e4e0..cd591f8a7 100755
+--- a/src/com/android/server/telecom/components/UserCallIntentProcessor.java
++++ b/src/com/android/server/telecom/components/UserCallIntentProcessor.java
+@@ -17,6 +17,7 @@
+ package com.android.server.telecom.components;
+ 
+ import static android.provider.CallLog.Calls.CONTENT_URI;
++import static android.provider.CallLog.Calls.INCLUDE_VOIP_CALLS_PARAM_KEY;
+ import static android.provider.CallLog.Calls.PHONE_ACCOUNT_COMPONENT_NAME;
+ import static android.provider.CallLog.Calls.UUID;
+ 
+@@ -211,9 +212,15 @@ public class UserCallIntentProcessor {
+         ContentResolver resolver = mContext.getContentResolver();
+         Cursor c = null;
+         try {
++            // The call log provider hides rows with a UUID unless include_voip_calls is set, even
++            // for single-row queries. Add it here so dialers can pass the documented
++            // content://call_log/calls/<id> URI.
++            Uri queryUri = handle.buildUpon()
++                    .appendQueryParameter(INCLUDE_VOIP_CALLS_PARAM_KEY, "true")
++                    .build();
+             Log.i(this, "Attempting to query call log entry with handle{%s}.",
+                     handle);
+-            c = resolver.query(handle, new String[]{UUID, PHONE_ACCOUNT_COMPONENT_NAME},
++            c = resolver.query(queryUri, new String[]{UUID, PHONE_ACCOUNT_COMPONENT_NAME},
+                     null, null, null);
+             // Moves cursor to first row found
+             if (c != null && c.moveToFirst()) {
+diff --git a/src/com/android/server/telecom/ui/MissedCallNotifierImpl.java b/src/com/android/server/telecom/ui/MissedCallNotifierImpl.java
+index 0faa4ce24..12243a335 100644
+--- a/src/com/android/server/telecom/ui/MissedCallNotifierImpl.java
++++ b/src/com/android/server/telecom/ui/MissedCallNotifierImpl.java
+@@ -778,6 +778,13 @@ public class MissedCallNotifierImpl extends CallsManagerListenerBase implements
+ 
+         // setup query spec, look for all Missed calls that are new.
+         Uri callsUri = Calls.CONTENT_URI;
++        if (mFeatureFlags.integratedCallLogs()) {
++            // Include VoIP rows (written for transactional/self-managed calls) so missed VoIP
++            // calls are restored into the missed-call count after a reboot.
++            callsUri = callsUri.buildUpon()
++                    .appendQueryParameter(Calls.INCLUDE_VOIP_CALLS_PARAM_KEY, "true")
++                    .build();
++        }
+         //Adding code to catch IllegalArgumentException, which might occur when we
+         //query the ContactsProvider and ContactsProvider is dying,
+         //so that system server does not crash.

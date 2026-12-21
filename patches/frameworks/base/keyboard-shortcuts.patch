@@ -1,0 +1,875 @@
+diff --git a/core/java/android/view/ViewRootImpl.java b/core/java/android/view/ViewRootImpl.java
+index 62bd3e1..a509fad 100644
+--- a/core/java/android/view/ViewRootImpl.java
++++ b/core/java/android/view/ViewRootImpl.java
+@@ -9740,6 +9740,19 @@ public final class ViewRootImpl implements ViewParent,
+         return keyEvent.getUnicodeChar() > 0;
+     }
+ 
++    /**
++     * Whether the key event comes from the KEY2 built-in physical keyboard. Its typing keys
++     * must not take focus on the home screen or Quick Settings when the letter has no shortcut.
++     */
++    private static boolean isBuiltInBlackBerryKeyboard(KeyEvent event) {
++        final InputDevice device = event.getDevice();
++        if (device == null) {
++            return false;
++        }
++        final String name = device.getName();
++        return name != null && name.startsWith("stmpe");
++    }
++
+     /**
+      * See if the key event means we should leave touch mode (and leave touch mode if so).
+      * @param event The key event.
+@@ -9776,7 +9789,9 @@ public final class ViewRootImpl implements ViewParent,
+         // and select a focused view if needed (in ensureTouchMode).
+         // Always allow the view to process the typing key.
+         if (isTypingKey(event)) {
+-            ensureTouchMode(false);
++            if (!isBuiltInBlackBerryKeyboard(event)) {
++                ensureTouchMode(false);
++            }
+             return false;
+         }
+ 
+diff --git a/services/core/java/com/android/server/inputmethod/InputMethodManagerInternal.java b/services/core/java/com/android/server/inputmethod/InputMethodManagerInternal.java
+index ad9e18b..9ac704c 100644
+--- a/services/core/java/com/android/server/inputmethod/InputMethodManagerInternal.java
++++ b/services/core/java/com/android/server/inputmethod/InputMethodManagerInternal.java
+@@ -86,6 +86,16 @@ public abstract class InputMethodManagerInternal {
+     public abstract void hideInputMethod(@SoftInputShowHideReason int reason,
+             int originatingDisplayId);
+ 
++    /**
++     * Returns whether the currently focused window of the specified user has a focused text
++     * editor.
++     *
++     * @param userId the user ID to be queried
++     * @return {@code true} if the focused window has a focused text editor
++     */
++    @ImfLockFree
++    public abstract boolean hasFocusedEditor(@UserIdInt int userId);
++
+     /**
+      * Returns the list of installed input methods for the specified user.
+      *
+@@ -365,6 +375,12 @@ public abstract class InputMethodManagerInternal {
+                         int originatingDisplayId) {
+                 }
+ 
++                @ImfLockFree
++                @Override
++                public boolean hasFocusedEditor(@UserIdInt int userId) {
++                    return false;
++                }
++
+                 @ImfLockFree
+                 @NonNull
+                 @Override
+diff --git a/services/core/java/com/android/server/inputmethod/InputMethodManagerService.java b/services/core/java/com/android/server/inputmethod/InputMethodManagerService.java
+index c7ba665..044c22e 100644
+--- a/services/core/java/com/android/server/inputmethod/InputMethodManagerService.java
++++ b/services/core/java/com/android/server/inputmethod/InputMethodManagerService.java
+@@ -6192,6 +6192,21 @@ public final class InputMethodManagerService implements IInputMethodManagerImpl.
+                     .sendToTarget();
+         }
+ 
++        @ImfLockFree
++        @Override
++        public boolean hasFocusedEditor(@UserIdInt int userId) {
++            synchronized (ImfLock.class) {
++                final UserData userData = getUserData(userId);
++                final IBinder focusedWindow = userData.mImeBindingState.mFocusedWindow;
++                if (focusedWindow == null) {
++                    return false;
++                }
++                final ImeVisibilityStateComputer.ImeTargetWindowState state =
++                        userData.mVisibilityStateComputer.getWindowStateOrNull(focusedWindow);
++                return state != null && state.hasEditorFocused();
++            }
++        }
++
+         @ImfLockFree
+         @NonNull
+         @Override
+diff --git a/services/core/java/com/android/server/policy/PhoneWindowManager.java b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+index 7bd87c2..07ff4fd 100644
+--- a/services/core/java/com/android/server/policy/PhoneWindowManager.java
++++ b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+@@ -174,6 +174,7 @@ import android.media.AudioManagerInternal;
+ import android.media.AudioSystem;
+ import android.media.IAudioService;
+ import android.media.session.MediaSessionLegacyHelper;
++import android.net.Uri;
+ import android.os.Binder;
+ import android.os.Bundle;
+ import android.os.DeviceIdleManager;
+@@ -197,6 +198,7 @@ import android.os.UserHandle;
+ import android.os.VibrationAttributes;
+ import android.os.VibrationEffect;
+ import android.os.Vibrator;
++import android.provider.CalendarContract;
+ import android.provider.MediaStore;
+ import android.provider.Settings;
+ import android.provider.Settings.Secure;
+@@ -207,6 +209,7 @@ import android.service.dreams.IDreamManager;
+ import android.service.vr.IPersistentVrStateCallbacks;
+ import android.speech.RecognizerIntent;
+ import android.telecom.TelecomManager;
++import android.telephony.TelephonyManager;
+ import android.util.Log;
+ import android.util.MathUtils;
+ import android.util.MutableBoolean;
+@@ -267,6 +270,7 @@ import com.android.server.policy.keyguard.KeyguardServiceDelegate;
+ import com.android.server.statusbar.StatusBarManagerInternal;
+ import com.android.server.vr.VrManagerInternal;
+ import com.android.server.wallpaper.WallpaperManagerInternal;
++import com.android.server.wm.ActivityAssistInfo;
+ import com.android.server.wm.ActivityTaskManagerInternal;
+ import com.android.server.wm.DisplayPolicy;
+ import com.android.server.wm.DisplayRotation;
+@@ -701,10 +705,25 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+ 
+     private static final int BB_KEY_COUNT = BlackBerryKeys.Key.values().length;
+     private static final int BB_GESTURE_COUNT = BlackBerryKeys.Gesture.values().length;
++    private static final int BB_SHORTCUT_COUNT = BlackBerryKeys.KEYBOARD_SHORTCUT_COUNT;
++    private static final int BB_SHORTCUT_SHORT = BlackBerryKeys.Gesture.SHORT_PRESS.ordinal();
++    private static final int BB_SHORTCUT_LONG = BlackBerryKeys.Gesture.LONG_PRESS.ordinal();
++    private static final int BB_SHORTCUT_GESTURE_COUNT = 2;
+ 
+     private final int[][] mBbActions = new int[BB_KEY_COUNT][BB_GESTURE_COUNT];
+     private final String[][] mBbCustomApps = new String[BB_KEY_COUNT][BB_GESTURE_COUNT];
++    private final String[][] mBbShortcuts =
++            new String[BB_SHORTCUT_GESTURE_COUNT][BB_SHORTCUT_COUNT];
+     private final BlackBerryKeyState[] mBbKeyStates = new BlackBerryKeyState[BB_KEY_COUNT];
++    private final SparseArray<BlackBerryShortcutState[]> mBbShortcutStates = new SparseArray<>();
++
++    private static final class BlackBerryShortcutState {
++        boolean longPressSent;
++        long downTime;
++        int userId;
++        String shortShortcut;
++        String longShortcut;
++    }
+ 
+     private static final class BlackBerryKeyState {
+         boolean active;
+@@ -712,6 +731,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         boolean doublePress;
+         boolean doubleTapPending;
+         boolean shortPressPending;
++        boolean shortcutUsed;
+         long downTime;
+         int downDeviceId = -1;
+         long lastUpTime;
+@@ -842,6 +862,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+     private static final int MSG_CAMERA_LONG_PRESS = 101;
+     private static final int MSG_BB_KEY_LONG_PRESS = 102;
+     private static final int MSG_BB_KEY_DOUBLE_TAP_TIMEOUT = 105;
++    private static final int MSG_BB_SHORTCUT_LONG_PRESS = 200;
+ 
+     private CameraManager mCameraManager;
+     private String mRearFlashCameraId;
+@@ -862,6 +883,12 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+ 
+         @Override
+         public void handleMessage(Message msg) {
++            if (msg.what >= MSG_BB_SHORTCUT_LONG_PRESS
++                    && msg.what < MSG_BB_SHORTCUT_LONG_PRESS + BB_SHORTCUT_COUNT) {
++                handleBlackBerryShortcutLongPress(msg.what - MSG_BB_SHORTCUT_LONG_PRESS,
++                        msg.arg1, (Long) msg.obj);
++                return;
++            }
+             switch (msg.what) {
+                 case MSG_DISPATCH_MEDIA_KEY_WITH_WAKE_LOCK:
+                     dispatchMediaKeyWithWakeLock((KeyEvent)msg.obj);
+@@ -1123,6 +1150,16 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+                             UserHandle.USER_ALL);
+                 }
+             }
++            for (int i = 0; i < BB_SHORTCUT_COUNT; i++) {
++                resolver.registerContentObserver(LineageSettings.System.getUriFor(
++                        BlackBerryKeys.keyboardShortcutSetting(i,
++                                BlackBerryKeys.Gesture.SHORT_PRESS)),
++                        false, this, UserHandle.USER_ALL);
++                resolver.registerContentObserver(LineageSettings.System.getUriFor(
++                        BlackBerryKeys.keyboardShortcutSetting(i,
++                                BlackBerryKeys.Gesture.LONG_PRESS)),
++                        false, this, UserHandle.USER_ALL);
++            }
+             updateSettings();
+         }
+ 
+@@ -2378,6 +2415,12 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+             case SLEEP:
+             case SCREENSHOT:
+             case PARTIAL_SCREENSHOT:
++            case HOME:
++            case VOLUME_UP:
++            case VOLUME_DOWN:
++            case BRIGHTNESS_UP:
++            case BRIGHTNESS_DOWN:
++            case OPEN_NOTIFICATIONS:
+                 return isScreenOn();
+             default:
+                 return !keyguardOn();
+@@ -2451,11 +2494,49 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+             case LAUNCH_APP:
+                 launchCustomAppAction(customAppKey);
+                 break;
++            case HOME:
++                launchHomeFromHotKey(DEFAULT_DISPLAY);
++                break;
++            case VOLUME_UP:
++                dispatchVolumeKeyShortcut(KEYCODE_VOLUME_UP);
++                break;
++            case VOLUME_DOWN:
++                dispatchVolumeKeyShortcut(KEYCODE_VOLUME_DOWN);
++                break;
++            case BRIGHTNESS_UP:
++                changeDisplayBrightnessValue(DEFAULT_DISPLAY, 1);
++                break;
++            case BRIGHTNESS_DOWN:
++                changeDisplayBrightnessValue(DEFAULT_DISPLAY, -1);
++                break;
++            case OPEN_NOTIFICATIONS:
++                openNotificationsPanel();
++                break;
+             default:
+                 break;
+         }
+     }
+ 
++    private void dispatchVolumeKeyShortcut(int keyCode) {
++        final long now = SystemClock.uptimeMillis();
++        final KeyEvent downEvent = new KeyEvent(now, now, KeyEvent.ACTION_DOWN,
++                keyCode, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
++                KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_KEYBOARD);
++        dispatchDirectAudioEvent(downEvent);
++        dispatchDirectAudioEvent(KeyEvent.changeAction(downEvent, KeyEvent.ACTION_UP));
++    }
++
++    private void openNotificationsPanel() {
++        IStatusBarService statusBarService = getStatusBarService();
++        if (isUserSetupComplete() && statusBarService != null) {
++            try {
++                statusBarService.expandNotificationsPanel();
++            } catch (RemoteException e) {
++                // do nothing.
++            }
++        }
++    }
++
+     /**
+      * Launches the component the user picked for a hardware key trigger set to "Custom app".
+      */
+@@ -2906,7 +2987,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+ 
+         // register for multiuser-relevant broadcasts
+         filter = new IntentFilter(Intent.ACTION_USER_SWITCHED);
+-        mContext.registerReceiver(mMultiuserReceiver, filter);
++        filter.addAction(Intent.ACTION_USER_UNLOCKED);
++        mContext.registerReceiverForAllUsers(mMultiuserReceiver, filter, null, null);
+ 
+         // register for Bluetooth HID profile broadcasts.
+         filter = new IntentFilter(ACTION_CONNECTION_STATE_CHANGED);
+@@ -3576,6 +3658,17 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+                                     UserHandle.USER_CURRENT);
+                 }
+             }
++            for (int i = 0; i < BB_SHORTCUT_COUNT; i++) {
++                for (BlackBerryKeys.Gesture gesture : new BlackBerryKeys.Gesture[] {
++                        BlackBerryKeys.Gesture.SHORT_PRESS,
++                        BlackBerryKeys.Gesture.LONG_PRESS}) {
++                    final String shortcut = BlackBerryKeys.getKeyboardShortcut(resolver, i,
++                            gesture, UserHandle.USER_CURRENT);
++                    mBbShortcuts[gesture.ordinal()][i] =
++                            BlackBerryKeys.isValidKeyboardShortcut(shortcut)
++                                    ? shortcut : null;
++                }
++            }
+             mRingerToggleChord = Settings.Secure.getIntForUser(resolver,
+                     Settings.Secure.VOLUME_HUSH_GESTURE, VOLUME_HUSH_OFF,
+                     UserHandle.USER_CURRENT);
+@@ -4177,10 +4270,15 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+      * when the long press action is Super.
+      */
+     private static int blackBerryClearMetaState(int action) {
+-        return action == BB_ACTION_SUPER
+-                ? KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON
+-                        | KeyEvent.META_CTRL_RIGHT_ON
+-                : 0;
++        switch (action) {
++            case BB_ACTION_CTRL:
++                return KeyEvent.META_FUNCTION_ON;
++            case BB_ACTION_SUPER:
++                return KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON
++                        | KeyEvent.META_CTRL_RIGHT_ON | KeyEvent.META_FUNCTION_ON;
++            default:
++                return 0;
++        }
+     }
+ 
+     /**
+@@ -4217,11 +4315,184 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         return true;
+     }
+ 
++    /**
++     * Whether the Function key currently acts as the Speed key. Only the Default action is
++     * Speed; Ctrl, Tab, Super and Custom app are ordinary key actions and must not turn
++     * Function plus a letter into a keyboard shortcut chord.
++     */
++    private boolean isBlackBerrySpeedKey() {
++        final BlackBerryKeyState state = mBbKeyStates[BlackBerryKeys.Key.FUNCTION.ordinal()];
++        final BlackBerryKeys.Gesture gesture = state != null && state.active && state.longPressSent
++                ? BlackBerryKeys.Gesture.LONG_PRESS : BlackBerryKeys.Gesture.SHORT_PRESS;
++        return blackBerryAction(BlackBerryKeys.Key.FUNCTION, gesture) == BB_ACTION_DEFAULT;
++    }
++
++    private boolean isBlackBerryFunctionHeld(KeyEvent event, int deviceId) {
++        if (!isBlackBerrySpeedKey()) {
++            return false;
++        }
++        final BlackBerryKeyState state = mBbKeyStates[BlackBerryKeys.Key.FUNCTION.ordinal()];
++        if (state != null && state.active
++                && (state.downDeviceId == deviceId || state.downDeviceId < 0)) {
++            return true;
++        }
++        if (event.isFunctionPressed()) {
++            return true;
++        }
++        final int metaState = event.getMetaState();
++        return (metaState & (KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_RIGHT_ON))
++                == (KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_RIGHT_ON);
++    }
++
++    private void suppressBlackBerryFunctionAction(int deviceId) {
++        final BlackBerryKeyState state = mBbKeyStates[BlackBerryKeys.Key.FUNCTION.ordinal()];
++        if (state == null || !state.active || state.downDeviceId != deviceId) {
++            return;
++        }
++        state.shortcutUsed = true;
++        mHandler.removeMessages(MSG_BB_KEY_LONG_PRESS + BlackBerryKeys.Key.FUNCTION.ordinal());
++    }
++
++    private BlackBerryShortcutState blackBerryShortcutState(int deviceId, int letterIndex,
++            boolean create) {
++        BlackBerryShortcutState[] states = mBbShortcutStates.get(deviceId);
++        if (states == null) {
++            if (!create) {
++                return null;
++            }
++            states = new BlackBerryShortcutState[BB_SHORTCUT_COUNT];
++            mBbShortcutStates.put(deviceId, states);
++        }
++        if (states[letterIndex] == null && create) {
++            states[letterIndex] = new BlackBerryShortcutState();
++        }
++        return states[letterIndex];
++    }
++
++    private void clearBlackBerryShortcutState(int deviceId, int letterIndex) {
++        final BlackBerryShortcutState[] states = mBbShortcutStates.get(deviceId);
++        if (states != null) {
++            states[letterIndex] = null;
++        }
++    }
++
++    private boolean hasBlackBerryShortcut(int letterIndex) {
++        return mBbShortcuts[BB_SHORTCUT_SHORT][letterIndex] != null
++                || mBbShortcuts[BB_SHORTCUT_LONG][letterIndex] != null;
++    }
++
++    private void scheduleBlackBerryShortcutLongPress(int letterIndex, int deviceId,
++            long downTime) {
++        final Message msg = mHandler.obtainMessage(
++                MSG_BB_SHORTCUT_LONG_PRESS + letterIndex, deviceId, 0, Long.valueOf(downTime));
++        msg.setAsynchronous(true);
++        mHandler.sendMessageDelayed(msg, ViewConfiguration.getLongPressTimeout());
++    }
++
++    private void handleBlackBerryShortcutLongPress(int letterIndex, int deviceId,
++            long downTime) {
++        final BlackBerryShortcutState state =
++                blackBerryShortcutState(deviceId, letterIndex, false);
++        if (state == null || state.longPressSent || state.downTime != downTime) {
++            return;
++        }
++        state.longPressSent = true;
++        dispatchBlackBerryShortcut(state.longShortcut, state.userId);
++    }
++
++    /**
++     * Whether a plain letter key on the home screen should run its configured keyboard shortcut.
++     * The top visible activity is checked against the current home activity so this works with
++     * any launcher, and a focused text editor keeps receiving its typing.
++     */
++    private boolean isBlackBerryHomeShortcut(KeyEvent event) {
++        if (!event.hasNoModifiers() || isKeyguardShowingAndNotOccluded()
++                || mActivityTaskManagerInternal == null) {
++            return false;
++        }
++        final int userId = mCurrentUserId;
++        final ComponentName homeActivity =
++                mActivityTaskManagerInternal.getHomeActivityForUser(userId);
++        if (homeActivity == null) {
++            return false;
++        }
++        final List<ActivityAssistInfo> topVisibleActivities =
++                mActivityTaskManagerInternal.getTopVisibleActivities();
++        if (topVisibleActivities == null || topVisibleActivities.isEmpty()) {
++            return false;
++        }
++        final ActivityAssistInfo topActivity = topVisibleActivities.get(0);
++        if (topActivity == null || topActivity.getUserId() != userId
++                || !homeActivity.equals(topActivity.getComponentName())) {
++            return false;
++        }
++        final InputMethodManagerInternal immi = InputMethodManagerInternal.get();
++        return immi == null || !immi.hasFocusedEditor(userId);
++    }
++
++    /**
++     * Handles keyboard shortcuts on letter keys. Speed (Function) plus letter works anywhere,
++     * while a plain letter only triggers a shortcut on the current home screen.
++     */
++    private boolean interceptBlackBerryKeyboardShortcut(KeyEvent event, boolean interactive) {
++        if (!isBlackBerryKeyboard(event)) {
++            return false;
++        }
++        final int letterIndex = BlackBerryKeys.keyboardShortcutIndexOfKeyCode(event.getKeyCode());
++        if (letterIndex < 0) {
++            return false;
++        }
++        final int deviceId = event.getDeviceId();
++        final BlackBerryShortcutState existing =
++                blackBerryShortcutState(deviceId, letterIndex, false);
++        if (event.getAction() != KeyEvent.ACTION_DOWN) {
++            if (existing == null) {
++                return false;
++            }
++            mHandler.removeMessages(MSG_BB_SHORTCUT_LONG_PRESS + letterIndex);
++            clearBlackBerryShortcutState(deviceId, letterIndex);
++            if (!event.isCanceled() && !existing.longPressSent) {
++                dispatchBlackBerryShortcut(existing.shortShortcut, existing.userId);
++            }
++            return true;
++        }
++        if (event.getRepeatCount() > 0) {
++            return existing != null;
++        }
++        if (existing != null) {
++            mHandler.removeMessages(MSG_BB_SHORTCUT_LONG_PRESS + letterIndex);
++            clearBlackBerryShortcutState(deviceId, letterIndex);
++        }
++        if (event.isCanceled() || !interactive || !isUserSetupComplete()) {
++            return false;
++        }
++        final boolean speedShortcut = isBlackBerryFunctionHeld(event, deviceId);
++        if (!speedShortcut && !isBlackBerryHomeShortcut(event)) {
++            return false;
++        }
++        if (!hasBlackBerryShortcut(letterIndex)) {
++            return false;
++        }
++        final BlackBerryShortcutState state =
++                blackBerryShortcutState(deviceId, letterIndex, true);
++        state.longPressSent = false;
++        state.downTime = event.getEventTime();
++        state.userId = mCurrentUserId;
++        state.shortShortcut = mBbShortcuts[BB_SHORTCUT_SHORT][letterIndex];
++        state.longShortcut = mBbShortcuts[BB_SHORTCUT_LONG][letterIndex];
++        if (speedShortcut) {
++            suppressBlackBerryFunctionAction(deviceId);
++        }
++        scheduleBlackBerryShortcutLongPress(letterIndex, deviceId, state.downTime);
++        return true;
++    }
++
+     private void onBlackBerryKeyDown(BlackBerryKeys.Key key, BlackBerryKeyState state,
+             KeyEvent event) {
+         final long now = event.getEventTime();
+         final int deviceId = event.getDeviceId();
+         state.downDeviceId = deviceId;
++        state.shortcutUsed = false;
+ 
+         if (state.doubleTapPending
+                 && now - state.lastUpTime <= ViewConfiguration.getDoubleTapTimeout()) {
+@@ -4248,6 +4519,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         if (isBlackBerryHoldAction(key, action)) {
+             holdBlackBerryModifier(state, key, action, now, deviceId);
+         }
++        clearBlackBerryFunctionMetaIfNeeded(state, key, action, deviceId);
+         scheduleBlackBerryLongPress(key, now);
+     }
+ 
+@@ -4261,6 +4533,17 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+             state.active = false;
+             state.longPressSent = false;
+             state.doublePress = false;
++            state.shortcutUsed = false;
++            return;
++        }
++
++        if (state.shortcutUsed) {
++            cancelPendingBlackBerryShortPress(key, state);
++            releaseBlackBerryModifier(state);
++            state.active = false;
++            state.longPressSent = false;
++            state.doublePress = false;
++            state.shortcutUsed = false;
+             return;
+         }
+ 
+@@ -4352,7 +4635,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         final BlackBerryKeys.Key key = BlackBerryKeys.Key.values()[keyIndex];
+         final BlackBerryKeyState state = blackBerryState(key);
+         if (!state.active || state.doublePress || state.longPressSent
+-                || state.downTime != downTime) {
++                || state.shortcutUsed || state.downTime != downTime) {
+             return;
+         }
+ 
+@@ -4369,6 +4652,15 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         }
+     }
+ 
++    private static void clearBlackBerryFunctionMetaIfNeeded(BlackBerryKeyState state,
++            BlackBerryKeys.Key key, int action, int deviceId) {
++        if (key == BlackBerryKeys.Key.FUNCTION && action != BB_ACTION_DEFAULT
++                && state.heldMetaState == 0 && state.heldClearMetaState == 0) {
++            state.heldClearMetaState = KeyEvent.META_FUNCTION_ON;
++            state.heldDeviceId = deviceId;
++        }
++    }
++
+     private void holdBlackBerryModifier(BlackBerryKeyState state, BlackBerryKeys.Key key,
+             int action, long downTime, int deviceId) {
+         final int keyCode = blackBerryModifier(key, action);
+@@ -4407,7 +4699,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+     private void stripBlackBerryNativeMetaState(BlackBerryKeyState state, int deviceId) {
+         state.heldMetaState = 0;
+         state.heldClearMetaState = KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON
+-                | KeyEvent.META_CTRL_RIGHT_ON;
++                | KeyEvent.META_CTRL_RIGHT_ON | KeyEvent.META_FUNCTION_ON;
+         state.heldDeviceId = deviceId;
+     }
+ 
+@@ -4479,7 +4771,10 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+ 
+     private void launchBlackBerryCustomApp(BlackBerryKeys.Key key,
+             BlackBerryKeys.Gesture gesture) {
+-        final String flat = blackBerryCustomApp(key, gesture);
++        launchBlackBerryApp(blackBerryCustomApp(key, gesture));
++    }
++
++    private void launchBlackBerryApp(String flat) {
+         if (flat == null || flat.isEmpty()) {
+             return;
+         }
+@@ -4488,18 +4783,246 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+             Log.w(TAG, "Invalid custom app component: " + flat);
+             return;
+         }
++        mHandler.post(() -> launchBlackBerryApp(component, UserHandle.of(mCurrentUserId)));
++    }
++
++    private void launchBlackBerryApp(ComponentName component, UserHandle user) {
+         final Intent intent = new Intent(Intent.ACTION_MAIN)
+                 .addCategory(Intent.CATEGORY_LAUNCHER)
+                 .setComponent(component)
+                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                         | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+-        mHandler.post(() -> {
++        try {
++            mContext.startActivityAsUser(intent, user);
++            dismissKeyboardShortcutsMenu();
++        } catch (Exception e) {
++            Log.w(TAG, "Unable to launch custom app " + component, e);
++        }
++    }
++
++    private void dispatchBlackBerryShortcut(String descriptor, int userId) {
++        if (descriptor == null || descriptor.isEmpty()) {
++            return;
++        }
++        mHandler.post(() -> performBlackBerryShortcut(descriptor, userId));
++    }
++
++    private void performBlackBerryShortcut(String descriptor, int userId) {
++        if (descriptor == null || descriptor.isEmpty()) {
++            return;
++        }
++        final int separator = descriptor.indexOf(':');
++        if (separator <= 0) {
++            return;
++        }
++        final String type = descriptor.substring(0, separator);
++        final String value = descriptor.substring(separator + 1);
++        final UserHandle user = UserHandle.of(userId);
++        switch (type) {
++            case BlackBerryKeys.SHORTCUT_TYPE_APP:
++                final ComponentName component = ComponentName.unflattenFromString(value);
++                if (component == null) {
++                    Log.w(TAG, "Invalid keyboard shortcut app: " + value);
++                    return;
++                }
++                launchBlackBerryApp(component, user);
++                break;
++            case BlackBerryKeys.SHORTCUT_TYPE_DIAL:
++                launchBlackBerryDial(value, user);
++                break;
++            case BlackBerryKeys.SHORTCUT_TYPE_SMS:
++                launchBlackBerryMessage("smsto", value, user);
++                break;
++            case BlackBerryKeys.SHORTCUT_TYPE_MAIL:
++                launchBlackBerryMessage("mailto", value, user);
++                break;
++            case BlackBerryKeys.SHORTCUT_TYPE_ACTION:
++                performBlackBerryShortcutAction(value, userId);
++                break;
++            default:
++                Log.w(TAG, "Unknown keyboard shortcut: " + descriptor);
++                break;
++        }
++    }
++
++    private void launchBlackBerryDial(String number, UserHandle user) {
++        if (number == null || number.isEmpty()) {
++            return;
++        }
++        final Uri uri = Uri.fromParts("tel", number, null);
++        final Intent call = new Intent(Intent.ACTION_CALL, uri)
++                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++        try {
++            mContext.startActivityAsUser(call, user);
++            dismissKeyboardShortcutsMenu();
++            return;
++        } catch (ActivityNotFoundException | SecurityException e) {
++            // Fall back to the dialer when the call cannot be placed directly.
++        }
++        final Intent dial = new Intent(Intent.ACTION_DIAL, uri)
++                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++        try {
++            mContext.startActivityAsUser(dial, user);
++            dismissKeyboardShortcutsMenu();
++        } catch (ActivityNotFoundException e) {
++            Log.w(TAG, "No dialer for keyboard shortcut " + number, e);
++        }
++    }
++
++    private void launchBlackBerryMessage(String scheme, String target, UserHandle user) {
++        final Intent intent = new Intent(Intent.ACTION_SENDTO,
++                Uri.fromParts(scheme, target == null ? "" : target, null))
++                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++        try {
++            mContext.startActivityAsUser(intent, user);
++            dismissKeyboardShortcutsMenu();
++        } catch (ActivityNotFoundException e) {
++            Log.w(TAG, "No activity for keyboard shortcut " + scheme + ":", e);
++        }
++    }
++
++    private void performBlackBerryShortcutAction(String name, int userId) {
++        if (BlackBerryKeys.SHORTCUT_ACTION_FLASHLIGHT.equals(name)) {
++            toggleTorch();
++            return;
++        }
++        if (BlackBerryKeys.SHORTCUT_ACTION_NEW_CALENDAR_EVENT.equals(name)) {
++            launchBlackBerryNewCalendarEvent(UserHandle.of(userId));
++            return;
++        }
++        if (!BlackBerryKeys.isKnownShortcutAction(name)) {
++            return;
++        }
++        final Action action;
++        try {
++            action = Action.valueOf(name);
++        } catch (IllegalArgumentException e) {
++            return;
++        }
++        final long now = SystemClock.uptimeMillis();
++        final KeyEvent event = new KeyEvent(now, now, KeyEvent.ACTION_UP,
++                KeyEvent.KEYCODE_FUNCTION, 0);
++        performKeyAction(action, event, AssistUtils.INVOCATION_TYPE_UNKNOWN);
++    }
++
++    private void launchBlackBerryNewCalendarEvent(UserHandle user) {
++        final long now = System.currentTimeMillis();
++        final Intent intent = new Intent(Intent.ACTION_INSERT)
++                .setData(CalendarContract.Events.CONTENT_URI)
++                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, now)
++                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, now + 60 * 60 * 1000L)
++                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++        try {
++            mContext.startActivityAsUser(intent, user);
++            dismissKeyboardShortcutsMenu();
++        } catch (ActivityNotFoundException e) {
++            Log.w(TAG, "No calendar app for keyboard shortcut", e);
++        }
++    }
++
++    private ComponentName resolveBlackBerryLauncherComponent(String packageName, int userId) {
++        final Intent intent = new Intent(Intent.ACTION_MAIN)
++                .addCategory(Intent.CATEGORY_LAUNCHER)
++                .setPackage(packageName);
++        final List<ResolveInfo> activities = mPackageManager.queryIntentActivitiesAsUser(
++                intent, 0, userId);
++        if (activities == null || activities.isEmpty()) {
++            return null;
++        }
++        final ActivityInfo activityInfo = activities.get(0).activityInfo;
++        return new ComponentName(activityInfo.packageName, activityInfo.name);
++    }
++
++    private String blackBerryAppShortcut(String packageName, int userId) {
++        final ComponentName component = resolveBlackBerryLauncherComponent(packageName, userId);
++        if (component == null) {
++            return null;
++        }
++        return BlackBerryKeys.shortcutDescriptor(BlackBerryKeys.SHORTCUT_TYPE_APP,
++                component.flattenToString());
++    }
++
++    private String blackBerryAppShortcut(String[] packageNames, int userId) {
++        for (String packageName : packageNames) {
++            final String shortcut = blackBerryAppShortcut(packageName, userId);
++            if (shortcut != null) {
++                return shortcut;
++            }
++        }
++        return null;
++    }
++
++    private boolean hasBlackBerryShortcutTarget(Intent intent, int userId) {
++        return mPackageManager.resolveActivityAsUser(intent,
++                PackageManager.MATCH_DEFAULT_ONLY, userId) != null;
++    }
++
++    private void putBlackBerryShortcutDefault(ContentResolver resolver, int userId,
++            int keyCode, String descriptor) {
++        if (descriptor == null || !BlackBerryKeys.isValidKeyboardShortcut(descriptor)) {
++            return;
++        }
++        final int index = BlackBerryKeys.keyboardShortcutIndexOfKeyCode(keyCode);
++        if (index < 0) {
++            return;
++        }
++        LineageSettings.System.putStringForUser(resolver,
++                BlackBerryKeys.keyboardShortcutSetting(index,
++                        BlackBerryKeys.Gesture.LONG_PRESS),
++                descriptor, userId);
++    }
++
++    private void maybeApplyBlackBerryShortcutDefaults(int userId) {
++        if (userId < 0 || mUserManagerInternal == null
++                || !mUserManagerInternal.isUserUnlocked(userId)) {
++            return;
++        }
++        final ContentResolver resolver = mContext.getContentResolver();
++        if (LineageSettings.System.getIntForUser(resolver,
++                LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_DEFAULTS_APPLIED,
++                0, userId) != 0) {
++            return;
++        }
++        putBlackBerryShortcutDefault(resolver, userId, KeyEvent.KEYCODE_A,
++                blackBerryAppShortcut("com.android.contacts", userId));
++        putBlackBerryShortcutDefault(resolver, userId, KeyEvent.KEYCODE_B,
++                blackBerryAppShortcut("com.android.chrome", userId));
++        if (hasBlackBerryShortcutTarget(
++                new Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", "", null)), userId)) {
++            putBlackBerryShortcutDefault(resolver, userId, KeyEvent.KEYCODE_C,
++                    BlackBerryKeys.shortcutDescriptor(BlackBerryKeys.SHORTCUT_TYPE_MAIL, ""));
++        }
++        putBlackBerryShortcutDefault(resolver, userId, KeyEvent.KEYCODE_K,
++                BlackBerryKeys.shortcutDescriptor(BlackBerryKeys.SHORTCUT_TYPE_ACTION,
++                        Action.SLEEP.name()));
++        putBlackBerryShortcutDefault(resolver, userId, KeyEvent.KEYCODE_L,
++                blackBerryAppShortcut(new String[] {
++                        "com.android.calendar",
++                        "org.lineageos.etar",
++                        "ws.xsoh.etar",
++                        "com.google.android.calendar"
++                }, userId));
++        putBlackBerryShortcutDefault(resolver, userId, KeyEvent.KEYCODE_O,
++                blackBerryAppShortcut("com.android.settings", userId));
++        putBlackBerryShortcutDefault(resolver, userId, KeyEvent.KEYCODE_S,
++                BlackBerryKeys.shortcutDescriptor(BlackBerryKeys.SHORTCUT_TYPE_ACTION,
++                        Action.SEARCH.name()));
++        final TelephonyManager telephony = mContext.getSystemService(TelephonyManager.class);
++        if (telephony != null) {
+             try {
+-                mContext.startActivityAsUser(intent, UserHandle.of(mCurrentUserId));
+-            } catch (Exception e) {
+-                Log.w(TAG, "Unable to launch custom app " + component, e);
++                final String voicemail = telephony.getVoiceMailNumber();
++                if (voicemail != null && !voicemail.trim().isEmpty()) {
++                    putBlackBerryShortcutDefault(resolver, userId, KeyEvent.KEYCODE_W,
++                            BlackBerryKeys.shortcutDescriptor(
++                                    BlackBerryKeys.SHORTCUT_TYPE_DIAL, voicemail.trim()));
++                }
++            } catch (SecurityException | UnsupportedOperationException e) {
++                Log.w(TAG, "Unable to read voicemail number for keyboard shortcut default", e);
+             }
+-        });
++        }
++        LineageSettings.System.putIntForUser(resolver,
++                LineageSettings.System.BLACKBERRY_KEYBOARD_SHORTCUT_DEFAULTS_APPLIED,
++                1, userId);
+     }
+ 
+     private void sendBlackBerryTap(int keyCode) {
+@@ -5717,6 +6240,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         if (interceptBlackBerryKey(event, interactive)) {
+             return 0;
+         }
++        if (interceptBlackBerryKeyboardShortcut(event, interactive)) {
++            return 0;
++        }
+         // Keys pressed while a BlackBerry key is held as Ctrl or Super need its meta state.
+         if (rewriteBlackBerryMetaState(event, isInjected, interactive)) {
+             return 0;
+@@ -6685,6 +7211,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         @Override
+         public void onReceive(Context context, Intent intent) {
+             if (Intent.ACTION_USER_SWITCHED.equals(intent.getAction())) {
++                final int userId = intent.getIntExtra(
++                        Intent.EXTRA_USER_HANDLE, mCurrentUserId);
+                 // tickle the settings observer: this first ensures that we're
+                 // observing the relevant settings for the newly-active user,
+                 // and then updates our own bookkeeping based on the now-
+@@ -6692,6 +7220,14 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+                 mSettingsObserver.onChange(false);
+                 mDefaultDisplayRotation.onUserSwitch();
+                 mWindowManagerFuncs.onUserSwitched();
++                mHandler.post(() -> maybeApplyBlackBerryShortcutDefaults(userId));
++            } else if (Intent.ACTION_USER_UNLOCKED.equals(intent.getAction())) {
++                final int userId = intent.getIntExtra(
++                        Intent.EXTRA_USER_HANDLE, mCurrentUserId);
++                if (userId == mCurrentUserId) {
++                    mSettingsObserver.onChange(false);
++                }
++                mHandler.post(() -> maybeApplyBlackBerryShortcutDefaults(userId));
+             }
+         }
+     };
+@@ -7402,6 +7938,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         }
+         mLineageButtons = new LineageButtons(mContext);
+         mSideFpsEventHandler.onFingerprintSensorReady();
++        mHandler.post(() -> maybeApplyBlackBerryShortcutDefaults(mCurrentUserId));
+         startedWakingUp(
+                 Display.DEFAULT_DISPLAY_GROUP,
+                 PowerManager.WAKE_REASON_UNKNOWN,
+@@ -7885,6 +8422,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+             statusBar.setCurrentUser(newUserId);
+         }
+         mModifierShortcutManager.setCurrentUser(UserHandle.of(newUserId));
++        if (mSystemReady) {
++            mHandler.post(() -> maybeApplyBlackBerryShortcutDefaults(newUserId));
++        }
+     }
+ 
+     @Override
